@@ -1,0 +1,332 @@
+# Guion de la defensa · EFT ITY1102 · SENTINEL-IA
+
+Presentación de apoyo: [EFT_Equipo7_SENTINEL-IA.pptx](EFT_Equipo7_SENTINEL-IA.pptx)
+(y su [PDF](EFT_Equipo7_SENTINEL-IA.pdf), que GitHub muestra directo). Son 6
+láminas para presentar y 5 de respaldo para las preguntas. La pauta sugiere
+máximo 6 láminas. Postman: [SENTINEL-IA.postman_collection.json](SENTINEL-IA.postman_collection.json).
+
+Las cifras salen de [RESULTADOS.md](../RESULTADOS.md) y del informe de la EP3.
+Si se vuelve a medir, hay que actualizar las tres cosas.
+
+## Formato de la defensa
+
+| Parte | Tiempo | Quién | Indicadores |
+|---|---|---|---|
+| Presentación grupal con demo en vivo | 10 min | Todos, una lámina cada uno o más | IE3, IE5, IE10, IE12, IE14, IE16, IE18, IE20, IE22, IE25 |
+| Preguntas individuales | ~3 min por persona | Cada uno | IE26 (dominio del proyecto), IE27 (aporte propio) |
+
+La pauta pide dos cosas para esta parte:
+- **Cada integrante presenta al menos una sección técnica que haya implementado.**
+- **Todos participan en la demo.**
+
+Las preguntas individuales cubren cuatro temas: decisiones arquitectónicas,
+componentes implementados, pruebas realizadas y medidas de seguridad. La
+sección 5 tiene respuestas para cada uno.
+
+### Reparto propuesto (confirmar antes del ensayo)
+
+En el repositorio solo se puede ver con certeza parte de lo que hizo cada uno:
+- **Pavón:** esqueleto del proyecto, descarga del dataset ULB y benchmark sobre fraude real.
+- **Martínez:** API, feature store, pruebas de carga, borde TLS y despliegue en AWS.
+
+Lo de Farenden y Peña y Lillo no queda registrado en los commits. Antes del
+ensayo, cada uno tiene que quedarse con la lámina de lo que **implementó**: lo
+exige la pauta y lo pregunta IE27.
+
+| Lámina | Tiempo | Presenta | Por qué |
+|---|---|---|---|
+| 1. Caso y objetivos | 1:00 | [confirmar] | — |
+| 2. Arquitectura C4 | 2:00 | [confirmar] | — |
+| 3. Decisiones y alternativas | 1:30 | Martínez | Midió D2 en AWS |
+| 4. Patrones y principios | 1:30 | [confirmar] | — |
+| 5. Demo en vivo | 3:00 | Maneja Martínez; cada paso lo narra uno distinto | La pauta exige que todos participen |
+| 6. Resultados y costos | 1:00 | Pavón | Métricas del modelo y benchmark ULB |
+
+---
+
+## 1. Antes de presentar (la noche anterior y 30 min antes)
+
+**AWS (Learner Lab, us-east-1)**
+1. Iniciar el laboratorio con tiempo: tarda unos minutos.
+2. Si la instancia EC2 se reinició, la IP pública cambia. La URL es
+   `https://dashboard.<IP-con-guiones>.sslip.io` y la API
+   `https://api.<IP-con-guiones>.sslip.io`. Verificar las dos en el navegador.
+3. Si se va a mostrar el endpoint de SageMaker, desplegarlo esa misma mañana
+   ([DESPLIEGUE_AWS.md](../DESPLIEGUE_AWS.md) §3) y **borrarlo al terminar**.
+   Si no, usar las capturas 08 y 09.
+
+**Local (plan B, siempre listo)**
+1. `docker compose up -d --build` y esperar a que `docker compose ps` muestre `healthy`.
+2. Si el proyector no es el PC con Docker: `make demo` y abrir la URL `trycloudflare.com` que imprime.
+
+**Pestañas del navegador, en este orden**
+1. Consola, toma de cuenta: `<consola>/?vista=probar&escenario=ato`
+2. Consola, prueba de tarjeta: `<consola>/?vista=probar&escenario=tarjeta`
+3. Consola, calidad del modelo: `<consola>/?vista=modelo`
+4. Swagger: `<api>/docs`
+5. RabbitMQ (solo local): <http://localhost:15672>, guest/guest
+6. CloudWatch: grupos de logs `/sentinel-ia/*` y la métrica `ModelLatency` del endpoint
+7. Carpeta `docs/evidencias/` abierta, por si AWS falla
+
+**Postman**
+1. Importar `SENTINEL-IA.postman_collection.json`.
+2. Cambiar la variable `base` a la URL de la API (AWS o `https://localhost:8443`).
+3. En local, desactivar *SSL certificate verification* en Settings: el certificado lo firma la CA local de Caddy.
+4. Correr la colección completa una vez con el Runner: las 7 pruebas deben pasar.
+   Correrla también **calienta el sistema**. La primera decisión después de
+   levantarlo puede salir `REVIEW` con `DEGRADED_TO_REVIEW`: abrir las
+   conexiones excede el presupuesto de 60 ms. Es el diseño (nunca aprobar a
+   ciegas), pero mejor que no sea la primera que vea el docente.
+
+Probado el 9-12-2026 contra el borde TLS local: las 7 solicitudes responden lo
+esperado (200, 401, 401, 200, 200 con `X-Idempotent-Replay: true`, 422 y 404).
+
+**Credenciales:** la API key de la demo local es `sentinel-demo-local` y está en
+el repositorio. Para AWS se usan las claves del `.env` de la instancia, que no
+se versiona. Llevarlas en un gestor de contraseñas, no en un papel.
+
+**Respaldo en la nube:** subir el PPT y el PDF a Drive u OneDrive. La pauta lo pide.
+
+---
+
+## 2. Guion por lámina
+
+### Lámina 1 · Caso y objetivos (1:00) · IE3
+
+**Decir:**
+> SENTINEL-IA es el sistema de detección de fraude de una fintech de pagos que procesa un millón de transacciones al día, con picos de 116 por segundo. La pasarela nos da 100 milisegundos para decidir si un pago se aprueba, se revisa o se rechaza. Hoy esa decisión la toma un motor de reglas que marca un 40% de falsos positivos: bloquea a clientes legítimos y satura a los analistas.
+>
+> Nos pusimos cuatro objetivos, y a la derecha está lo que medimos en cada uno. El p99 en el pico es de 4,5 ms, con una meta de 100. Donde el motor de reglas da 6.396 alertas falsas, el modelo da 63. Una vCPU sostiene 375 solicitudes por segundo, y habíamos supuesto 120. Y cada revisión llega al analista con la explicación exacta de por qué.
+
+**Coherencia con el negocio:** el negocio quiere menos fricción para el cliente
+legítimo sin dejar pasar más fraude. Cada objetivo técnico responde a eso: la
+latencia, para no cortar pagos; los falsos positivos, para no bloquear clientes;
+la explicación, para que el analista decida rápido.
+
+### Lámina 2 · Arquitectura C4 (2:00) · IE10, IE9
+
+**Decir:**
+> Esta es la arquitectura en tres niveles de C4. El nivel 4, el de código, está en el respaldo.
+>
+> **Contexto:** la pasarela de pagos llama a SENTINEL-IA por HTTPS y recibe una decisión. El analista de Fraud Ops trabaja en la consola. SageMaker aparece punteado porque lo usamos para lotes y evaluación en sombra, no en la ruta del pago. En la lámina siguiente explicamos por qué.
+>
+> **Contenedores:** el borde Caddy termina TLS 1.3 y le pasa la solicitud a decision-api, que tiene el modelo XGBoost en memoria y lee la historia del usuario en Redis. Hasta ahí llega el camino síncrono, el que espera la pasarela. La decisión se publica en RabbitMQ, el shap-worker calcula la explicación y crea el caso que ve el analista. Ese camino es asíncrono: el pago nunca lo espera.
+>
+> **Componentes de decision-api:** son ocho pasos en este orden. Primero lo que rechaza barato: autenticación, cuota y el guard que impide que entre un número de tarjeta. Después lo caro: features, modelo y política. La publicación del evento va al final, fuera de la ruta del pago.
+
+**Planificación de capacidad (lo que más pregunta IE10):**
+> El diseño de la EP2 supuso 120 solicitudes por segundo por vCPU. Lo medimos: una vCPU sostiene 375 con p99 de 25 ms. El pico de 116 cabe en 3 tareas, una por zona de disponibilidad, con margen de 9 veces. Incluso con media vCPU por tarea y una zona caída, el p99 es de 24,2 ms. Por eso el diseño y la capacidad son coherentes: el mínimo de tres tareas lo fija la alta disponibilidad, no la carga.
+
+### Lámina 3 · Decisiones y alternativas (1:30) · IE12, IE5, IE14
+
+**Decir:**
+> Las seis decisiones de la tabla tienen una alternativa que consideramos y el dato que la descartó. Me detengo en la más importante, la D2: dónde corre el modelo.
+>
+> La pauta pide SageMaker, así que desplegamos el mismo modelo, verificado por SHA-256, en un endpoint Serverless. Después medimos los dos caminos en AWS con la misma carga de 116 tx/s, cambiando una sola variable. Con el modelo en memoria, el p99 fue de 28 ms. Con el endpoint, de 660 ms, y el 21% de los pagos quedó degradado a revisión. El modelo tarda 2 ms; el resto es red y arranque en frío.
+>
+> En infraestructura, usamos CPU y no GPU porque XGBoost sobre datos tabulares predice en menos de un milisegundo. Y en el laboratorio usamos EC2 con docker compose en vez de ECS Fargate, porque AWS Academy no permite la red de producción. Son las mismas imágenes y las mismas interfaces, así que se migra sin tocar código.
+
+**Cierre de la lámina:** cambiar dónde corre el modelo es una variable de
+entorno, `SCORER_BACKEND`. Esa flexibilidad estaba en el diseño.
+
+### Lámina 4 · Patrones y principios (1:30) · IE12, IE3, IE16
+
+**Decir:**
+> Cada patrón aporta a la escalabilidad, a la tolerancia a fallos o a la seguridad, según los colores. Destaco tres.
+>
+> **Pub/Sub:** la explicación viaja por un evento. Durante la carga se publicaron y consumieron 116 mensajes por segundo, sin perder ninguno.
+>
+> **Degradación controlada:** si Redis no responde, la decisión sale degradada y va a revisión. Nunca se aprueba a ciegas. Esto lo encontró una prueba de carga: antes, un Redis lento devolvía error 500.
+>
+> **Token bucket por cliente:** un solo cliente ofreció 857 solicitudes por segundo; recibió 26.357 respuestas 429 y el servicio no tuvo ningún error.
+>
+> A la derecha está el grado de cumplimiento de cada principio. Cumplimos escalabilidad, flexibilidad, seguridad y confiabilidad, con evidencia. Observabilidad está parcial: tenemos métricas en formato Prometheus, percentiles en la consola y CloudWatch, pero no tableros de Grafana ni alertas. Es lo siguiente que haríamos.
+
+### Lámina 5 · Demo en vivo (3:00) · IE20, IE18, IE22, IE16
+
+Cada paso lo narra un integrante distinto. Maneja el teclado uno solo.
+
+1. **Sistema en AWS (20 s).** Abrir la consola por la URL de EC2 y señalar el
+   candado HTTPS. *"Esto corre en una EC2 t3.medium en AWS, con certificado de
+   Let's Encrypt."*
+2. **Toma de cuenta (50 s).** Pestaña 1. *"Le armamos a un usuario un mes de
+   compras normales en Chile. Ahora alguien entra desde un dispositivo nuevo en
+   Argentina y compra en un comercio riesgoso."* Señalar la tabla: REJECT en
+   2 a 3 ms. Esperar la explicación: *"La explicación llegó por RabbitMQ: compra en
+   el extranjero, dispositivo nuevo, comercio con 9,6% de fraude histórico. La
+   antigüedad del usuario empujaba en contra."*
+3. **Prueba de tarjeta (30 s).** Pestaña 2. *"Son compras de unos mil pesos en
+   comercios distintos, cada dos minutos. Las primeras pasan; cuando se
+   acumulan en la última hora, se rechazan. Lo que la delata es la velocidad,
+   no el monto."* El punto de quiebre depende de la hora, porque la hora del día
+   es una feature. El 9-12-2026 a las 19:25 pasaron las tres primeras y se
+   rechazaron todas desde la cuarta; en la captura del informe fue desde la
+   tercera. No prometer un número exacto.
+4. **Seguridad en Postman (40 s).** Solicitud 2: 401 sin clave. Solicitud 4:
+   decisión, score y latencia. Solicitud 6: un número de tarjeta en un campo
+   devuelve 422. *"La respuesta a la pasarela no trae la explicación: eso
+   facilitaría extraer el modelo."*
+5. **Monitoreo (40 s).** En la consola, los p50, p95 y p99 y el conteo de
+   decisiones. En CloudWatch, los logs `/sentinel-ia/*` y la métrica
+   `ModelLatency` del endpoint. Solicitud 7 de Postman: `/metrics` da 404 desde
+   afuera, porque las métricas solo se ven en la red interna.
+
+**Cierre de la demo:**
+> La pasarela recibe solo la decisión. El analista recibe el caso con el motivo en su idioma.
+
+### Lámina 6 · Resultados y costos (1:00) · IE25, IE22, IE20
+
+**Decir:**
+> Cuatro números. El p99 es de 4,5 ms en local y 28 ms en AWS, con una meta de 100. Al rechazo, el modelo tiene precision 0,87 y recall 0,83, medidos en 14 días que nunca vio: la partición es temporal. Hay 110 pruebas en 25 casos, y el CI las corre con un Redis real en cada cambio. Y la capacidad medida baja el costo de la API en un 57%.
+>
+> El gráfico resume la elección de la plataforma AIaaS. SageMaker Serverless es barato, entre 2,5 y 12 dólares al mes a un millón de transacciones diarias, pero dejó el 21% de los pagos en revisión. Un endpoint de instancia evita el arranque en frío, pero cuesta unos 298 dólares al mes, cuatro veces la API completa, para un modelo que tarda 2 ms. Por eso SageMaker queda para lotes, evaluación en sombra y prueba de versiones nuevas.
+>
+> En impacto: cien veces menos alertas falsas, el 99,4% de los pagos pasa sin fricción, y el sistema completo cuesta el 4,8% del fraude anual que busca contener.
+
+---
+
+## 3. Si algo falla en la demo
+
+| Falla | Qué hacer |
+|---|---|
+| AWS no responde o la IP cambió | Pasar a la versión local y mostrar las capturas 11 a 14 de `docs/evidencias/` |
+| La consola no carga | `docker compose restart dashboard`; mientras, mostrar Swagger o Postman |
+| La explicación no aparece | `docker compose logs worker`; mostrar la pestaña de casos con casos anteriores |
+| Postman rechaza el certificado | Settings → desactivar *SSL certificate verification* |
+| Sin internet | Todo lo local funciona sin internet, salvo AWS y los túneles |
+
+---
+
+## 4. Versión de 5 minutos
+
+La pauta da 5 minutos en un apartado y 10 en otro. Si el docente pide 5:
+- Lámina 1: 30 s
+- Lámina 2: 1 min, solo contenedores y capacidad
+- Lámina 3: 45 s, solo D2
+- Lámina 4: se salta; los patrones se nombran en la demo
+- Lámina 5: 2 min, pasos 2, 4 y 5
+- Lámina 6: 45 s
+
+---
+
+## 5. Preguntas individuales
+
+Las respuestas de [DEFENSA.md](../DEFENSA.md) §4 siguen vigentes: modelo,
+datos, SageMaker, costos, seguridad y pruebas. Aquí van las que agrega la EFT,
+ordenadas por los cuatro temas que anuncia la pauta.
+
+### Decisiones arquitectónicas
+
+**¿Qué hay en cada nivel de C4 y por qué ese corte?**
+Contexto: la pasarela, el analista y SageMaker como sistema externo.
+Contenedores: lo que se despliega por separado (borde, API, Redis, RabbitMQ,
+worker y consola). Componentes: los ocho pasos de decision-api. Código: los
+`Protocol` de `scorer.py` y `features.py`. El corte sigue lo que escala y
+falla por separado.
+
+**¿Cómo se relaciona la planificación de capacidad con la arquitectura?**
+Separar la explicación del pago hace que la API solo cargue con el trabajo
+barato: medimos 375 req/s por vCPU. Por eso el mínimo de 3 tareas lo fija la
+alta disponibilidad (una por zona) y no la carga. Con una zona caída, 2 tareas
+de 0,5 vCPU siguen bajo 30 ms de p99.
+
+**¿Por qué microservicios y no un monolito?**
+La API tiene un SLA de milisegundos; el SHAP es más caro y no tiene apuro. Si
+corrieran en el mismo proceso, un pico de revisiones subiría la latencia de
+todos los pagos. Separados, cada uno escala con su propia métrica.
+
+**¿Qué principio cumplen menos?**
+Observabilidad. Hay métricas en formato Prometheus en `/metrics`, percentiles en
+la consola y logs en CloudWatch, pero no hay Prometheus recolectando ni tableros
+de Grafana con alertas. Con más tiempo: Prometheus recolectando `/metrics`,
+Grafana con p99 y tasa de degradadas, y una alerta si el p99 pasa de 30 ms.
+
+**¿Cómo es el CI/CD?**
+GitHub Actions en cada push y PR:
+- ruff;
+- 104 pruebas con Redis real;
+- control de que el modelo versionado sea el que sale del entrenamiento;
+- construcción de la imagen y prueba de humo.
+
+El despliegue en AWS se hace con `deploy/aws_ec2.sh` desde CloudShell, y no lo
+dispara el pipeline: AWS Academy entrega credenciales temporales que no se
+pueden guardar en GitHub.
+
+### Componentes implementados
+
+Cada integrante prepara **su** respuesta con tres datos:
+1. qué archivo o pieza hizo;
+2. qué decisión tomó;
+3. qué número lo respalda.
+
+Por ejemplo, el benchmark ULB: `src/training/download_dataset.py` y el
+entrenamiento sobre 284.807 transacciones reales, con precision 0,872 y recall
+0,837 al umbral 0,80.
+
+### Pruebas realizadas
+
+**¿Qué tipos de prueba hay?**
+- **Unitarias:** guardrails, política, cuota, features y modelo.
+- **De integración:** la API con Redis real y paridad entre Redis y memoria.
+- **De punta a punta (CP-23):** recorren TLS, API, Redis, RabbitMQ y worker hasta el caso.
+- **De carga:** k6 y Locust a 116 tx/s.
+- **De seguridad:** `scripts/verificar_seguridad.py`.
+
+Son 25 casos en 110 funciones. La lámina 10 del respaldo tiene la tabla.
+
+**¿Qué optimizaron gracias a las pruebas?**
+- Un hilo de XGBoost por proceso: p99 interno de 62 a 3,5 ms.
+- El 500 con Redis lento pasó a ser una degradación.
+- La capacidad medida permite tareas de 0,5 vCPU: un 57% menos de costo en la API.
+
+### Medidas de seguridad
+
+**¿Qué protege los datos en tránsito?**
+TLS 1.3 en el borde, con TLS 1.2 rechazado, y HSTS. Entre contenedores, la
+red interna de Docker; en producción, mTLS en el ALB.
+
+**¿Qué impide que entre un número de tarjeta?**
+InputGuard aplica Luhn a todos los campos de texto y responde 422.
+
+**¿Cómo se autentica la pasarela?**
+Con `X-API-Key`, comparada en tiempo constante, y una cuota por cliente
+autenticado. Quien no se autentica también tiene cuota, así que probar claves
+tiene un límite.
+
+**¿Qué más se cuidó?**
+- Contenedores con raíz de solo lectura y `no-new-privileges`.
+- Secretos solo en variables de entorno.
+- El log del borde borra la API key.
+- El modelo se verifica por SHA-256.
+- Restricciones monotónicas contra la evasión.
+
+---
+
+## 6. Aporte individual (IE27)
+
+Cada uno escribe aquí su aporte en dos o tres frases, con un archivo y un
+número, y lo ensaya en voz alta.
+
+| Integrante | Qué implementó | Archivo o evidencia | Número que lo respalda |
+|---|---|---|---|
+| Martínez | | | |
+| Farenden | | | |
+| Peña y Lillo | | | |
+| Pavón | | | |
+
+---
+
+## 7. Lo que la EFT pide y el repositorio todavía no tiene
+
+Hay que saberlo antes de que lo pregunten. Si no se alcanza a hacer, se
+declara como trabajo futuro, como en la lámina 4.
+
+| Pide la EFT | Estado | Qué falta |
+|---|---|---|
+| Monitoreo con Prometheus y Grafana | Parcial | `/metrics` existe; faltan el servidor Prometheus, los tableros de Grafana y las alertas |
+| CI/CD con build, test y deploy | Parcial | El CI hace build y test; el deploy es un script manual |
+| C4 en los cuatro niveles, en el informe | Parcial | El informe de la EP3 trae despliegue y secuencia; los cuatro niveles están en las láminas 2 y 9 |
+| Documentación arc42 completa | Revisar | El arc42 de la EP2 no está en este repositorio |
+| Proceso de testeo en diez pasos (8 de 10 en el video) | Revisar | Mapear las pruebas existentes a los diez pasos del curso |
+| Video de 5 a 8 minutos | Pendiente | Grabarlo siguiendo la lámina 5 |
+| Retroalimentación del docente de la EP2 | Pendiente | Issue #12 |

@@ -23,6 +23,12 @@ está en [docs/EVIDENCIAS.md](docs/EVIDENCIAS.md), y la autoevaluación por
 criterio, en [docs/RUBRICA.md](docs/RUBRICA.md). La preparación de la defensa está
 en [docs/DEFENSA.md](docs/DEFENSA.md).
 
+**Evaluación Final Transversal:** la presentación de la defensa
+([PPT](docs/defensa/EFT_Equipo7_SENTINEL-IA.pptx) y
+[PDF](docs/defensa/EFT_Equipo7_SENTINEL-IA.pdf)), el guion
+([docs/defensa/GUION_EFT.md](docs/defensa/GUION_EFT.md)) y la colección de Postman
+de la demo están en [docs/defensa/](docs/defensa/).
+
 ---
 
 ## Cómo correrlo
