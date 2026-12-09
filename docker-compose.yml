@@ -19,6 +19,12 @@ name: sentinel-ia
 
 x-api-key: &api-key ${SENTINEL_API_KEY:-sentinel-demo-local}
 
+# Imagen de api, worker y dashboard. Por omision se construye aqui
+# (sentinel-ia:local). Para usar la que la CI probo y publico para un commit:
+#   SENTINEL_IMAGE=ghcr.io/kuroishi-py/sentinel-ia:<commit> docker compose pull api worker dashboard
+#   SENTINEL_IMAGE=ghcr.io/kuroishi-py/sentinel-ia:<commit> docker compose up -d --no-build
+# (make desplegar-local lo hace con el commit actual).
+
 # Raiz de solo lectura para los contenedores propios (EP2 7.1 y RT5): si algo
 # logra ejecutar codigo dentro, no puede modificar la imagen. Lo unico que se
 # escribe va a /tmp (memoria) o a los volumenes declarados.
@@ -58,7 +64,7 @@ services:
 
   api:
     build: .
-    image: sentinel-ia:local
+    image: ${SENTINEL_IMAGE:-sentinel-ia:local}
     container_name: sentinel-api
     <<: *hardening
     ports:
@@ -92,7 +98,7 @@ services:
     restart: unless-stopped
 
   worker:
-    image: sentinel-ia:local
+    image: ${SENTINEL_IMAGE:-sentinel-ia:local}
     container_name: sentinel-shap-worker
     <<: *hardening
     command: ["python", "-m", "src.shap_worker.main"]
@@ -120,7 +126,7 @@ services:
     restart: unless-stopped
 
   dashboard:
-    image: sentinel-ia:local
+    image: ${SENTINEL_IMAGE:-sentinel-ia:local}
     container_name: sentinel-dashboard
     <<: *hardening
     # toolbarMode=viewer: la consola es para analistas, sin menu de desarrollo.

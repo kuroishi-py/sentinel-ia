@@ -1,0 +1,78 @@
+@startuml c4_4_codigo
+' C4 nivel 4 · Código: los contratos que dan la flexibilidad (scorer.py, features.py, publisher.py).
+' Render: docker run --rm -v "$PWD/docs/diagramas:/w" plantuml/plantuml -tpng /w/c4_4_codigo.puml
+skinparam defaultFontName Arial
+skinparam classAttributeIconSize 0
+set separator none
+left to right direction
+skinparam shadowing false
+hide empty members
+title C4 nivel 4 · Código de decision-api (interfaces e implementaciones)
+
+package "scorer.py" {
+  interface Scorer <<Protocol>> {
+    +model_version: str
+    +score(vector): float
+  }
+  class ModelLoader {
+    +load(): Scorer
+    -_verify_hash(path)
+  }
+  class LocalScorer {
+    XGBoost Booster, nthread=1
+  }
+  class SageMakerScorer {
+    boto3 invoke_endpoint
+    +blocking_io = True
+  }
+  class ConstantScorer {
+    sin modelo: todo a revisión
+  }
+  ModelLoader ..> Scorer : crea según SCORER_BACKEND
+  Scorer <|.. LocalScorer
+  Scorer <|.. SageMakerScorer
+  Scorer <|.. ConstantScorer
+}
+
+package "features.py" {
+  interface FeatureState <<Protocol>>
+  class RedisFeatureState
+  class MemoryFeatureState
+  class FeatureAssembler {
+    +build(request): FeatureSet
+  }
+  class "compute_features()" as cf <<función pura>>
+  FeatureState <|.. RedisFeatureState
+  FeatureState <|.. MemoryFeatureState
+  FeatureAssembler --> FeatureState
+  FeatureAssembler --> cf
+}
+
+package "publisher.py" {
+  interface Publisher <<Protocol>> {
+    +publish(event)
+  }
+  class RabbitMQPublisher {
+    hilo aparte, búfer 10.000
+  }
+  class NullPublisher
+  Publisher <|.. RabbitMQPublisher
+  Publisher <|.. NullPublisher
+}
+
+package "training" {
+  class "train.py" as train
+}
+train --> cf : misma función que la API\n(sin training-serving skew, CP-20b)
+
+class AppState {
+  scorer: Scorer
+  features: FeatureAssembler
+  publisher: Publisher
+  policy: PolicyEngine
+  telemetry: Telemetry
+}
+AppState --> Scorer
+AppState --> FeatureAssembler
+AppState --> Publisher
+@enduml

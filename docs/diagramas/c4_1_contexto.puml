@@ -1,0 +1,23 @@
+@startuml c4_1_contexto
+' C4 nivel 1 · Contexto de SENTINEL-IA (arc42 §3).
+' Render: docker run --rm -v "$PWD/docs/diagramas:/w" plantuml/plantuml -tpng /w/c4_1_contexto.puml
+!include <C4/C4_Context>
+LAYOUT_TOP_DOWN()
+skinparam defaultFontName Arial
+title C4 nivel 1 · Contexto de SENTINEL-IA
+
+Person(analista, "Analista de Fraud Ops", "Revisa los casos en revisión o rechazados, con su explicación")
+Person(cliente, "Tarjetahabiente", "Paga en un comercio; no ve a SENTINEL-IA")
+
+System_Ext(pasarela, "Pasarela de pagos", "Autoriza cada pago; espera la decisión 100 ms como máximo (corta a los 80 ms)")
+System(sentinel, "SENTINEL-IA", "Califica cada transacción antes de autorizarla: aprobar, revisar o rechazar, con explicación SHAP")
+System_Ext(sagemaker, "AWS SageMaker", "Endpoint Serverless con el mismo modelo: lotes, evaluación en sombra y versiones nuevas (no en la ruta del pago)")
+System_Ext(grafana, "Operación (Prometheus + Grafana)", "Métricas, tablero y 6 alertas del servicio")
+
+Rel(cliente, pasarela, "Paga con tarjeta")
+Rel(pasarela, sentinel, "POST /v1/score", "HTTPS TLS 1.3 + X-API-Key, 116 tx/s en el pico")
+Rel(sentinel, pasarela, "APPROVE / REVIEW / REJECT + score", "JSON, p99 4,5 ms medido")
+Rel(analista, sentinel, "Consola de casos y prueba de escenarios", "HTTPS")
+Rel_R(sentinel, sagemaker, "Mismo modelo por SHA-256", "SCORER_BACKEND=sagemaker")
+Rel(grafana, sentinel, "Lee /metrics cada 5 s", "red interna")
+@enduml

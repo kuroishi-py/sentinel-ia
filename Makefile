@@ -1,4 +1,4 @@
-.PHONY: help install train train-ulb api test cov lint e2e up down seed carga carga-capacidad k6 demo demo-urls clean
+.PHONY: help desplegar-local install train train-ulb api test cov lint e2e up down seed carga carga-capacidad k6 demo demo-urls clean
 
 help:
 	@echo "install          Crea .venv e instala dependencias de desarrollo"
@@ -17,6 +17,7 @@ help:
 	@echo "demo             URLs publicas temporales (Cloudflare) para el dashboard y la API"
 	@echo "demo-urls        Muestra esas URLs"
 	@echo "down             Baja Docker Compose y borra volumenes"
+	@echo "desplegar-local  Levanta la imagen que la CI publico para el commit actual (ghcr.io)"
 
 install:
 	python3 -m venv .venv
@@ -83,3 +84,15 @@ down:
 clean:
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	rm -rf .pytest_cache .ruff_cache .coverage htmlcov
+
+# El deploy de la CI publica la imagen probada de cada commit de main en
+# ghcr.io; esto la baja y levanta el sistema con ella, sin construir. Espera a
+# que la API sirva la version del modelo aprobado en artifacts/metadata.json.
+IMAGEN_CI = ghcr.io/kuroishi-py/sentinel-ia
+desplegar-local:
+	SENTINEL_IMAGE=$(IMAGEN_CI):$$(git rev-parse HEAD) docker compose pull api worker dashboard
+	SENTINEL_IMAGE=$(IMAGEN_CI):$$(git rev-parse HEAD) docker compose up -d --no-build
+	@for i in $$(seq 1 36); do \
+	  docker compose exec -T api python -c "import json,urllib.request,sys; e=json.load(open('/app/artifacts/metadata.json'))['model_version']; r=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health/ready')); sys.exit(r.get('model_version')!=e)" 2>/dev/null \
+	    && echo "Desplegado $$(git rev-parse --short HEAD) con el modelo aprobado" && exit 0; sleep 5; done; \
+	  echo "La API no quedo sirviendo el modelo aprobado" >&2; exit 1

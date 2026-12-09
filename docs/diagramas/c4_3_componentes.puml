@@ -1,0 +1,41 @@
+@startuml c4_3_componentes
+' C4 nivel 3 · Componentes de decision-api, en el orden del camino síncrono (src/decision_api/main.py).
+' Render: docker run --rm -v "$PWD/docs/diagramas:/w" plantuml/plantuml -tpng /w/c4_3_componentes.puml
+!include <C4/C4_Component>
+LAYOUT_LEFT_RIGHT()
+skinparam defaultFontName Arial
+title C4 nivel 3 · Componentes de decision-api
+
+Container_Ext(borde, "Borde Caddy", "TLS 1.3")
+ContainerDb_Ext(redis, "Redis", "feature store")
+ContainerQueue_Ext(bus, "RabbitMQ", "decision.v1")
+System_Ext(sm, "SageMaker", "endpoint opcional")
+
+Container_Boundary(api, "decision-api") {
+  Component(router, "ScoreRouter", "FastAPI, main.py", "Orquesta y corta a los 60 ms con decisión degradada")
+  Component(auth, "Autenticación", "APIKeyHeader + hmac", "X-API-Key comparada en tiempo constante → 401")
+  Component(cuota, "TokenBucketLimiter", "ratelimit.py", "200/s y ráfaga 400 por cliente → 429")
+  Component(guard, "InputGuard", "guards.py", "Rechaza números de tarjeta (Luhn) → 422")
+  Component(idem, "IdempotencyGuard", "guards.py", "SET NX por id_tx; tolera fallas del store")
+  Component(feat, "FeatureAssembler", "features.py", "11 features con compute_features, la misma función del entrenamiento")
+  Component(scorer, "Scorer", "scorer.py", "LocalScorer (XGBoost en memoria, 1 hilo) | SageMakerScorer | ConstantScorer")
+  Component(policy, "PolicyEngine", "policy.py", "Umbrales 0,45 / 0,80, listas negras, botón de pánico, degradadas a revisión")
+  Component(pub, "Publisher", "publisher.py", "RabbitMQPublisher en un hilo aparte; nunca bloquea el pago")
+  Component(tele, "Telemetry + SharedMetrics", "telemetry.py", "Contadores e histograma; /metrics suma los 2 workers")
+}
+
+Rel(borde, router, "POST /v1/score")
+Rel(router, tele, "observe()")
+Rel(router, pub, "8, fuera de la ruta crítica")
+Rel(pub, bus, "AMQP")
+Rel(router, policy, "7")
+Rel(router, scorer, "6")
+Rel(scorer, sm, "invoke_endpoint", "solo si SCORER_BACKEND=sagemaker")
+Rel(router, feat, "5")
+Rel(feat, redis, "1 pipeline")
+Rel(router, idem, "4")
+Rel(idem, redis, "SET NX")
+Rel(router, guard, "3")
+Rel(router, cuota, "2")
+Rel(router, auth, "1")
+@enduml

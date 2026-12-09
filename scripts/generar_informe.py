@@ -16,7 +16,8 @@ en el informe. Ejemplo:
 
 Uso:
     pip install markdown websockets          # ya vienen en requirements-dev.txt
-    python scripts/generar_informe.py [--salida ruta.pdf] [--navegador ruta]
+    python scripts/generar_informe.py [--fuente doc.md] [--salida ruta.pdf] [--navegador ruta]
+    python scripts/generar_informe.py --fuente docs/arc42/SENTINEL-IA_arc42.md   # arc42 de la EFT
 
 Por omision deja docs/informe/EP3_Equipo7_Martinez_Farenden_PenayLillo_Pavon.pdf
 (el PDF de entrega, que si se versiona) e imprime cuantas paginas tiene y cuantos
@@ -113,9 +114,10 @@ def to_html(text: str) -> str:
     # Imagenes como figuras con su leyenda.
     body = re.sub(
         r'<p><img alt="([^"]*)" src="([^"]+)" ?/?></p>',
-        # Las imagenes *_rot.png son diagramas girados que ocupan una pagina.
+        # Las imagenes *_rot.png (diagramas girados) y los diagramas C4 (c4_*)
+        # ocupan una pagina, para que su texto se pueda leer impreso.
         lambda m: (
-            f'<figure{" class=pagina" if m.group(2).endswith("_rot.png") else ""}>'
+            f'<figure{" class=pagina" if m.group(2).endswith("_rot.png") or "/c4_" in m.group(2) else ""}>'
             f'<img src="{m.group(2)}" alt=""><figcaption>{m.group(1)}</figcaption></figure>'
         ),
         body,
@@ -125,7 +127,7 @@ def to_html(text: str) -> str:
     body = body.replace("<h2>Referencias</h2>", '<h2>Referencias</h2><div class="referencias">', 1)
     if '<div class="referencias">' in body:
         body = body.replace("<h2>Declaración de uso de IA generativa</h2>", "</div><h2>Declaración de uso de IA generativa</h2>", 1)
-    return f"<!DOCTYPE html><html lang='es'><head><meta charset='utf-8'><title>Informe EP3</title><style>{CSS}</style></head><body>{body}</body></html>"
+    return f"<!DOCTYPE html><html lang='es'><head><meta charset='utf-8'><title>SENTINEL-IA</title><style>{CSS}</style></head><body>{body}</body></html>"
 
 
 def free_port() -> int:
@@ -194,19 +196,22 @@ def print_pdf(browser: str, page: Path, out: Path) -> bytes:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="PDF del informe tecnico de la EP3")
-    parser.add_argument("--salida", default=str(SALIDA))
+    parser.add_argument("--fuente", default=str(FUENTE), help="markdown de origen (por omision el informe de la EP3)")
+    parser.add_argument("--salida", default=None, help="por omision, el PDF de entrega o <fuente>.pdf")
     parser.add_argument("--navegador", default=None)
     args = parser.parse_args()
 
-    text = FUENTE.read_text(encoding="utf-8")
+    fuente = Path(args.fuente).resolve()
+    salida = args.salida or (str(SALIDA) if fuente == FUENTE else str(fuente.with_suffix(".pdf")))
+    text = fuente.read_text(encoding="utf-8")
     if PORTADA.exists():
         for key, value in json.loads(PORTADA.read_text(encoding="utf-8")).items():
             text = text.replace(key, html.escape(value))
 
     # El HTML se escribe junto al markdown para que las rutas img/... resuelvan.
-    page = FUENTE.with_suffix(".tmp.html")
+    page = fuente.with_suffix(".tmp.html")
     page.write_text(to_html(text), encoding="utf-8")
-    out = Path(args.salida).resolve()
+    out = Path(salida).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     try:
         data = print_pdf(find_browser(args.navegador), page, out)

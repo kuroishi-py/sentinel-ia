@@ -1,10 +1,13 @@
 name: ci
 
-# build (imagen), test (pruebas) y deploy (deploy-aws). El deploy corre solo en
-# main, despues de que los otros dos pasan, y solo si la variable del
-# repositorio DEPLOY_AWS es "true": las credenciales de AWS Academy vencen al
-# cerrar el laboratorio, y sin esa variable cada push quedaria en rojo. Tambien
-# se lanza a mano desde Actions (workflow_dispatch). Ver docs/DESPLIEGUE_AWS.md.
+# test (pruebas), build (imagen) y deploy. En main, con los dos primeros en
+# verde:
+# - publicar-imagen: deja la imagen probada en ghcr.io con el tag del commit;
+#   `make desplegar-local` la levanta. Es el deploy de la demo local.
+# - deploy-aws: opcional, solo si la variable del repositorio DEPLOY_AWS es
+#   "true", porque las credenciales de AWS Academy vencen al cerrar el
+#   laboratorio. Tambien se lanza a mano (workflow_dispatch). Ver
+#   docs/DESPLIEGUE_AWS.md.
 on:
   push:
     branches: [main]
@@ -72,6 +75,35 @@ jobs:
           curl -sf localhost:8000/health/ready | grep -q '"model_version":"v1.0.0-sim"'
           curl -sf -X POST localhost:8000/v1/score -H 'X-API-Key: clave-ci' -H 'content-type: application/json' \
             -d '{"id_tx":"tx-ci-humo-01","user_token":"usr_ci_0001","merchant_id":"mrc_0002","amount":19990,"currency":"CLP","country":"CL"}'
+
+  publicar-imagen:
+    needs: [pruebas, imagen]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    environment:
+      name: local
+    steps:
+      - uses: actions/checkout@v4
+      - name: Entrar a GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Construir y publicar la imagen del commit
+        run: |
+          IMAGEN="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build \
+            --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
+            --label org.opencontainers.image.revision="${GITHUB_SHA}" \
+            -t "$IMAGEN:${GITHUB_SHA}" -t "$IMAGEN:main" .
+          docker push "$IMAGEN:${GITHUB_SHA}"
+          docker push "$IMAGEN:main"
+          {
+            echo "### Imagen publicada"
+            echo "\`$IMAGEN:${GITHUB_SHA}\` (también \`:main\`)"
+            echo
+            echo "En el equipo de la demo: \`git pull && make desplegar-local\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-aws:
     needs: [pruebas, imagen]

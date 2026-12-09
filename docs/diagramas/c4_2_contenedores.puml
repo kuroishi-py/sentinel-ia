@@ -1,0 +1,36 @@
+@startuml c4_2_contenedores
+' C4 nivel 2 · Contenedores, con el dimensionamiento medido (arc42 §5.1 y §7).
+' Render: docker run --rm -v "$PWD/docs/diagramas:/w" plantuml/plantuml -tpng /w/c4_2_contenedores.puml
+!include <C4/C4_Container>
+skinparam defaultFontName Arial
+title C4 nivel 2 · Contenedores de SENTINEL-IA (docker compose; equivalente AWS entre corchetes)
+
+System_Ext(pasarela, "Pasarela de pagos", "Cliente HTTP con TCP_NODELAY")
+Person(analista, "Analista de Fraud Ops")
+
+System_Boundary(s, "SENTINEL-IA") {
+  Container(borde, "Borde", "Caddy 2.8 [ALB con mTLS]", "TLS 1.3, HSTS, oculta /metrics, borra la API key del log")
+  Container(api, "decision-api", "FastAPI + XGBoost 2.1, gunicorn 2 workers [ECS Fargate]", "Decide en el camino síncrono. 1 vCPU = 375 req/s con p99 25 ms; 284 MiB por tarea; 3 tareas, una por zona")
+  ContainerDb(redis, "Feature store", "Redis 7.4 [ElastiCache Valkey]", "Perfil, ventanas 1 h/24 h, dispositivos e idempotencia; 256 MB, LRU")
+  ContainerQueue(bus, "Bus de eventos", "RabbitMQ 3.13 [Kinesis]", "Exchange decision.v1 → cola shap.cases; 116 msg/s sin pérdida")
+  Container(worker, "shap-worker", "Python + TreeSHAP [ECS]", "Explica revisiones y rechazos y crea el caso")
+  ContainerDb(casos, "Casos", "JSONL [base de casos]", "Decisión, features y aporte SHAP de cada una")
+  Container(consola, "Consola de Fraud Ops", "Streamlit [React + Nginx]", "Casos, prueba de escenarios y calidad del modelo")
+  Container(prom, "Prometheus", "2.55", "Lee /metrics de la API y de RabbitMQ cada 5 s; 6 alertas")
+  Container(graf, "Grafana", "11.3", "Tablero SENTINEL-IA · Operación")
+}
+
+Rel(pasarela, borde, "POST /v1/score", "HTTPS TLS 1.3")
+Rel(borde, api, "Reenvía", "HTTP red interna")
+Rel(api, redis, "Lee y actualiza", "1 pipeline por decisión, timeout 50 ms")
+Rel(api, bus, "Publica decision.v1", "AMQP, hilo aparte, búfer 10.000")
+Rel(bus, worker, "Consume shap.cases", "AMQP")
+Rel(worker, casos, "Escribe el caso")
+Rel(analista, borde, "Consola", "HTTPS")
+Rel(borde, consola, "Reenvía")
+Rel(consola, casos, "Lee")
+Rel(consola, api, "/v1/stats y escenarios", "HTTP")
+Rel(prom, api, "/metrics", "HTTP 5 s")
+Rel(prom, bus, "métricas de colas", "HTTP 5 s")
+Rel(graf, prom, "PromQL")
+@enduml

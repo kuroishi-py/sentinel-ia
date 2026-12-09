@@ -23,11 +23,11 @@ está en [docs/EVIDENCIAS.md](docs/EVIDENCIAS.md), y la autoevaluación por
 criterio, en [docs/RUBRICA.md](docs/RUBRICA.md). La preparación de la defensa está
 en [docs/DEFENSA.md](docs/DEFENSA.md).
 
-**Evaluación Final Transversal:** la presentación de la defensa
-([PPT](docs/defensa/EFT_Equipo7_SENTINEL-IA.pptx) y
-[PDF](docs/defensa/EFT_Equipo7_SENTINEL-IA.pdf)), el guion
-([docs/defensa/GUION_EFT.md](docs/defensa/GUION_EFT.md)) y la colección de Postman
-de la demo están en [docs/defensa/](docs/defensa/).
+**Evaluación Final Transversal:**
+- **Documentación arc42 e informe técnico:** [docs/arc42/](docs/arc42/SENTINEL-IA_arc42.md), también en [PDF](docs/arc42/SENTINEL-IA_arc42.pdf). Trae C4 en los cuatro niveles y el mapa a los apartados 1.1 a 1.9 de la pauta.
+- **Proceso de testeo en diez pasos:** [docs/TESTEO_10_PASOS.md](docs/TESTEO_10_PASOS.md).
+- **Defensa:** presentación ([PPT](docs/defensa/EFT_Equipo7_SENTINEL-IA.pptx) y [PDF](docs/defensa/EFT_Equipo7_SENTINEL-IA.pdf)), [guion](docs/defensa/GUION_EFT.md) y colección de Postman en [docs/defensa/](docs/defensa/).
+- **La demo es local:** `make desplegar-local` levanta la imagen que el CI probó y publicó para el commit actual. Sin `make`: `docker compose up -d --build`.
 
 ---
 

@@ -46,33 +46,33 @@ exige la pauta y lo pregunta IE27.
 
 ## 1. Antes de presentar (la noche anterior y 30 min antes)
 
-**AWS (Learner Lab, us-east-1)**
-1. Iniciar el laboratorio con tiempo: tarda unos minutos.
-2. Si la instancia EC2 se reinició, la IP pública cambia. La URL es
-   `https://dashboard.<IP-con-guiones>.sslip.io` y la API
-   `https://api.<IP-con-guiones>.sslip.io`. Verificar las dos en el navegador.
-3. Grafana queda en `https://grafana.<IP-con-guiones>.sslip.io`, con el mismo
-   usuario y contraseña de la consola. Si la instancia se creó antes de que
-   existiera Grafana, hay que volver a desplegarla (o agregar `GRAFANA_HOST` y
-   `GRAFANA_ADMIN_PASSWORD` a su `.env`).
-4. Si se va a mostrar el endpoint de SageMaker, desplegarlo esa misma mañana
-   ([DESPLIEGUE_AWS.md](../DESPLIEGUE_AWS.md) §3) y **borrarlo al terminar**.
-   Si no, usar las capturas 08 y 09.
+**La demo es local.** Todo corre con `docker compose` en el PC del equipo. AWS
+(EC2 y SageMaker, medido el 27-11-2026 en la EP3) se muestra con sus capturas,
+08 a 14 de `docs/evidencias/`.
 
-**Local (plan B, siempre listo)**
-1. `docker compose up -d --build` y esperar a que `docker compose ps` muestre `healthy`.
-2. Si el proyector no es el PC con Docker: `make demo` y abrir la URL `trycloudflare.com` que imprime.
+1. `git pull` y levantar con la imagen que el CI probó y publicó para ese
+   commit: `make desplegar-local`. Termina cuando la API sirve el modelo
+   aprobado. Sin `make`, o si la imagen no se puede bajar:
+   `docker compose up -d --build`.
+2. `docker compose ps`: 8 servicios, todos `healthy` salvo proxy y worker, que
+   no tienen health check.
+3. Si el proyector no es el PC con Docker: `make demo` y abrir la URL
+   `trycloudflare.com` que imprime.
+4. Apagar lo que no sea de la demo y cerrar programas pesados. El 9-12-2026, con
+   la red de Docker cargada, la latencia de k6 subió de 5 a cientos de ms. Si
+   el docente pregunta por rendimiento, mostrar las cifras medidas (lámina 6) y
+   no una carga en vivo.
 
 **Pestañas del navegador, en este orden**
-1. Consola, toma de cuenta: `<consola>/?vista=probar&escenario=ato`
-2. Consola, prueba de tarjeta: `<consola>/?vista=probar&escenario=tarjeta`
-3. Consola, calidad del modelo: `<consola>/?vista=modelo`
-4. Swagger: `<api>/docs`
-5. RabbitMQ (solo local): <http://localhost:15672>, guest/guest
-6. Grafana: tablero *SENTINEL-IA · Operación* (local: <http://localhost:3000>, abre sin login)
-7. Prometheus, alertas: <http://localhost:9090/alerts> (solo local)
-8. CloudWatch: grupos de logs `/sentinel-ia/*` y la métrica `ModelLatency` del endpoint
-9. Carpeta `docs/evidencias/` abierta, por si AWS falla
+1. Consola, toma de cuenta: <https://localhost:8444/?vista=probar&escenario=ato>
+2. Consola, prueba de tarjeta: <https://localhost:8444/?vista=probar&escenario=tarjeta>
+3. Consola, calidad del modelo: <https://localhost:8444/?vista=modelo>
+4. Swagger: <https://localhost:8443/docs>
+5. RabbitMQ: <http://localhost:15672>, guest/guest
+6. Grafana: <http://localhost:3000> (abre sin login en el tablero *SENTINEL-IA · Operación*)
+7. Prometheus, alertas: <http://localhost:9090/alerts>
+8. GitHub Actions: la última corrida de *ci* en `main`, con test, build y la imagen publicada
+9. Capturas de AWS de la EP3 (`docs/evidencias/08` a `14`): SageMaker, CloudWatch y EC2
 
 Para que Grafana muestre curvas y no ceros, deja corriendo una carga suave
 durante la presentación:
@@ -81,7 +81,7 @@ durante la presentación:
 
 **Postman**
 1. Importar `SENTINEL-IA.postman_collection.json`.
-2. Cambiar la variable `base` a la URL de la API (AWS o `https://localhost:8443`).
+2. La variable `base` ya apunta a `https://localhost:8443`.
 3. En local, desactivar *SSL certificate verification* en Settings: el certificado lo firma la CA local de Caddy.
 4. Correr la colección completa una vez con el Runner: las 7 pruebas deben pasar.
    Correrla también **calienta el sistema**. La primera decisión después de
@@ -93,8 +93,9 @@ Probado el 9-12-2026 contra el borde TLS local: las 7 solicitudes responden lo
 esperado (200, 401, 401, 200, 200 con `X-Idempotent-Replay: true`, 422 y 404).
 
 **Credenciales:** la API key de la demo local es `sentinel-demo-local` y está en
-el repositorio. Para AWS se usan las claves del `.env` de la instancia, que no
-se versiona. Llevarlas en un gestor de contraseñas, no en un papel.
+el repositorio, a propósito: es solo para la demo. Si se define una propia en
+`.env` (que no se versiona), llevarla en un gestor de contraseñas, no en un
+papel.
 
 **Respaldo en la nube:** subir el PPT y el PDF a Drive u OneDrive. La pauta lo pide.
 
@@ -157,9 +158,11 @@ entorno, `SCORER_BACKEND`. Esa flexibilidad estaba en el diseño.
 
 Cada paso lo narra un integrante distinto. Maneja el teclado uno solo.
 
-1. **Sistema en AWS (20 s).** Abrir la consola por la URL de EC2 y señalar el
-   candado HTTPS. *"Esto corre en una EC2 t3.medium en AWS, con certificado de
-   Let's Encrypt."*
+1. **Sistema arriba (20 s).** En la terminal, `docker compose ps`: los 8
+   servicios. *"Es la imagen que el CI probó y publicó para este commit; la
+   consola y la API entran por un borde con TLS 1.3."* Si preguntan por AWS:
+   *"En la EP3 lo desplegamos en EC2 con SageMaker y lo medimos; están las
+   capturas, y el CI puede volver a desplegarlo."*
 2. **Toma de cuenta (50 s).** Pestaña 1. *"Le armamos a un usuario un mes de
    compras normales en Chile. Ahora alguien entra desde un dispositivo nuevo en
    Argentina y compra en un comercio riesgoso."* Señalar la tabla: REJECT en
@@ -181,7 +184,7 @@ Cada paso lo narra un integrante distinto. Maneja el teclado uno solo.
    línea de 30 ms, decisiones por tipo y el bus de eventos, con lo publicado por
    la API y lo entregado al worker parejos. *"Prometheus lee las métricas por la
    red interna; desde afuera no existen."* Lo muestra la solicitud 7 de Postman:
-   `/metrics` da 404. Si sobra tiempo, en CloudWatch los logs `/sentinel-ia/*`.
+   `/metrics` da 404. Si sobra tiempo, el log JSON del borde: `docker compose logs --tail 5 proxy` (sin la API key).
    Opcional, si el docente pregunta por las alertas: `docker compose stop
    worker`. A los ~40 s, *Alertas activas* pasa a 1 (`ExplicacionesSinConsumidor`).
    Después, `docker compose start worker`.
@@ -204,12 +207,13 @@ Cada paso lo narra un integrante distinto. Maneja el teclado uno solo.
 
 | Falla | Qué hacer |
 |---|---|
-| AWS no responde o la IP cambió | Pasar a la versión local y mostrar las capturas 11 a 14 de `docs/evidencias/` |
+| No baja la imagen de ghcr.io | `docker compose up -d --build` construye la misma imagen en el PC |
+| Un servicio no queda `healthy` | `docker compose logs <servicio>`; `docker compose up -d` lo vuelve a levantar |
 | La consola no carga | `docker compose restart dashboard`; mientras, mostrar Swagger o Postman |
 | Grafana en cero o sin datos | Falta tráfico: correr k6 con una tasa baja (sección 1). Si no carga: `docker compose restart grafana`, y mostrar la captura 15 |
 | La explicación no aparece | `docker compose logs worker`; mostrar la pestaña de casos con casos anteriores |
 | Postman rechaza el certificado | Settings → desactivar *SSL certificate verification* |
-| Sin internet | Todo lo local funciona sin internet, salvo AWS y los túneles |
+| Sin internet | Todo lo local funciona sin internet, salvo los túneles de `make demo` y bajar la imagen |
 
 ---
 
@@ -270,7 +274,9 @@ reparte 3 tareas en 3 zonas, y medimos que una zona caída sigue bajo 30 ms, per
 eso no se desplegó en AWS Academy.
 
 **¿Cómo es el CI/CD?**
-GitHub Actions, en tres etapas:
+GitHub Actions, en tres etapas. Para la demo local, el deploy es la imagen
+publicada en ghcr.io con el tag del commit, que `make desplegar-local` baja y
+levanta verificando el modelo. Hacia AWS:
 - **Test**, en cada push y PR: ruff, 113 pruebas con Redis real y el control
   de que el modelo versionado sea el que sale del entrenamiento.
 - **Build:** valida la configuración de Prometheus con promtool, construye la
@@ -357,17 +363,16 @@ número, y lo ensaya en voz alta.
 
 ---
 
-## 7. Lo que la EFT pide y el repositorio todavía no tiene
+## 7. Estado de lo que pide la EFT
 
-Hay que saberlo antes de que lo pregunten. Si no se alcanza a hacer, se
-declara como trabajo futuro, como en la lámina 4.
+Hay que saberlo antes de que lo pregunten.
 
 | Pide la EFT | Estado | Qué falta |
 |---|---|---|
 | Monitoreo con Prometheus y Grafana | Hecho | `deploy/monitoreo/`: Prometheus, 6 alertas y tablero de Grafana; probado el 9-12-2026 (captura 15) |
-| CI/CD con build, test y deploy | Hecho | Job `deploy-aws` con rollback automático. Falta cargar los secrets y `DEPLOY_AWS=true` cuando se encienda el laboratorio ([DESPLIEGUE_AWS.md §8](../DESPLIEGUE_AWS.md#8-despliegue-continuo-desde-github-actions)) |
-| C4 en los cuatro niveles, en el informe | Parcial | El informe de la EP3 trae despliegue y secuencia; los cuatro niveles están en las láminas 2 y 9 |
-| Documentación arc42 completa | Revisar | El arc42 de la EP2 no está en este repositorio |
-| Proceso de testeo en diez pasos (8 de 10 en el video) | Revisar | Mapear las pruebas existentes a los diez pasos del curso |
+| CI/CD con build, test y deploy | Hecho | Deploy local: el CI publica la imagen probada de cada commit en ghcr.io y `make desplegar-local` la levanta. El deploy a AWS, con rollback automático, queda opcional ([DESPLIEGUE_AWS.md §8](../DESPLIEGUE_AWS.md#8-despliegue-continuo-desde-github-actions)) |
+| C4 en los cuatro niveles, en el informe | Hecho | `docs/diagramas/c4_*.png`, en el arc42 §3 y §5 y en las láminas 2 y 9 |
+| Documentación arc42 completa | Hecho | [SENTINEL-IA_arc42.md](../arc42/SENTINEL-IA_arc42.md) y su PDF: las 12 secciones, con el mapa a los apartados 1.1 a 1.9 de la pauta. Faltan los `[COMPLETAR]` de docente, fecha y retroalimentación |
+| Proceso de testeo en diez pasos (8 de 10 en el video) | Hecho | [TESTEO_10_PASOS.md](../TESTEO_10_PASOS.md). Contrastar los nombres de los pasos con la guía del curso |
 | Video de 5 a 8 minutos | Pendiente | Grabarlo siguiendo la lámina 5 |
-| Retroalimentación del docente de la EP2 | Pendiente | Issue #12 |
+| Retroalimentación del docente de la EP2 | Pendiente (equipo) | Issue #12; escribirla en el arc42, al inicio |
