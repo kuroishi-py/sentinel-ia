@@ -51,9 +51,9 @@ exige la pauta y lo pregunta IE27.
 08 a 14 de `docs/evidencias/`.
 
 1. `git pull` y levantar con la imagen que el CI probó y entregó para ese
-   commit: `make desplegar-local`. Termina cuando la API sirve el modelo
-   aprobado. Sin `make`, o si la imagen no se puede bajar:
-   `docker compose up -d --build`.
+   commit: `bash deploy/desplegar_local.sh` desde Git Bash (o `make
+   desplegar-local`). Termina cuando la API sirve el modelo aprobado. Si la
+   imagen no se puede bajar: `docker compose up -d --build`.
 2. `docker compose ps`: 8 servicios, todos `healthy` salvo proxy y worker, que
    no tienen health check.
 3. Si el proyector no es el PC con Docker: `make demo` y abrir la URL
@@ -278,7 +278,7 @@ eso no se desplegó en AWS Academy.
 
 **¿Cómo es el CI/CD?**
 GitHub Actions, en tres etapas. Para la demo local, el deploy es la imagen
-que el CI entrega como artefacto del commit, que `make desplegar-local` baja y
+que el CI entrega como artefacto del commit, que `deploy/desplegar_local.sh` baja y
 levanta verificando el modelo. Hacia AWS:
 - **Test**, en cada push y PR: ruff, 113 pruebas con Redis real y el control
   de que el modelo versionado sea el que sale del entrenamiento.
@@ -373,7 +373,7 @@ Hay que saberlo antes de que lo pregunten.
 | Pide la EFT | Estado | Qué falta |
 |---|---|---|
 | Monitoreo con Prometheus y Grafana | Hecho | `deploy/monitoreo/`: Prometheus, 6 alertas y tablero de Grafana; probado el 9-12-2026 (captura 15) |
-| CI/CD con build, test y deploy | Hecho | Deploy local: el CI entrega la imagen probada de cada commit como artefacto y `make desplegar-local` la levanta. El deploy a AWS, con rollback automático, queda opcional ([DESPLIEGUE_AWS.md §8](../DESPLIEGUE_AWS.md#8-despliegue-continuo-desde-github-actions)) |
+| CI/CD con build, test y deploy | Hecho | Deploy local: el CI entrega la imagen probada de cada commit como artefacto y `deploy/desplegar_local.sh` la levanta. El deploy a AWS, con rollback automático, queda opcional ([DESPLIEGUE_AWS.md §8](../DESPLIEGUE_AWS.md#8-despliegue-continuo-desde-github-actions)) |
 | C4 en los cuatro niveles, en el informe | Hecho | `docs/diagramas/c4_*.png`, en el arc42 §3 y §5 y en las láminas 2 y 9 |
 | Documentación arc42 completa | Hecho | [SENTINEL-IA_arc42.md](../arc42/SENTINEL-IA_arc42.md) y su PDF: las 12 secciones, con el mapa a los apartados 1.1 a 1.9 de la pauta. Faltan los `[COMPLETAR]` de docente, fecha y retroalimentación |
 | Proceso de testeo en diez pasos (8 de 10 en el video) | Hecho | [TESTEO_10_PASOS.md](../TESTEO_10_PASOS.md). Contrastar los nombres de los pasos con la guía del curso |

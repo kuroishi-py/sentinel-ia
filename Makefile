@@ -85,21 +85,7 @@ clean:
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	rm -rf .pytest_cache .ruff_cache .coverage htmlcov
 
-# Deploy de la demo local. La CI deja la imagen probada de cada commit de main
-# como artefacto del run (sentinel-ia-imagen-<commit>, 7 dias). Esto la baja con
-# gh (autenticado), la carga en Docker y levanta el sistema con ella, sin
-# construir. Termina cuando la API sirve la version del modelo aprobado en
-# artifacts/metadata.json.
-REPO_GH = kuroishi-py/sentinel-ia
+# Deploy de la demo local con la imagen que la CI probo para el commit actual.
+# Toda la logica esta en el script, que tambien corre en Git Bash sin make.
 desplegar-local:
-	@SHA=$$(git rev-parse HEAD); \
-	RUN=$$(gh run list --repo $(REPO_GH) --workflow ci --commit $$SHA --status success --json databaseId -q '.[0].databaseId'); \
-	test -n "$$RUN" || { echo "La CI todavia no termina en verde para $$SHA: esperar o usar 'docker compose up -d --build'" >&2; exit 1; }; \
-	mkdir -p reports/imagen-$$SHA; \
-	test -f reports/imagen-$$SHA/imagen.tar.gz || gh run download $$RUN --repo $(REPO_GH) -n sentinel-ia-imagen-$$SHA -D reports/imagen-$$SHA; \
-	gunzip -c reports/imagen-$$SHA/imagen.tar.gz | docker load; \
-	SENTINEL_IMAGE=sentinel-ia:$$SHA docker compose up -d --no-build; \
-	for i in $$(seq 1 36); do \
-	  docker compose exec -T api python -c "import json,urllib.request,sys; e=json.load(open('/app/artifacts/metadata.json'))['model_version']; r=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health/ready')); sys.exit(r.get('model_version')!=e)" 2>/dev/null \
-	    && echo "Desplegado $$(git rev-parse --short HEAD) con el modelo aprobado (imagen de la CI)" && exit 0; sleep 5; done; \
-	echo "La API no quedo sirviendo el modelo aprobado" >&2; exit 1
+	bash deploy/desplegar_local.sh

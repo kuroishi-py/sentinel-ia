@@ -277,7 +277,7 @@ GitHub Actions (`.github/workflows/ci.yml`) en cada push y PR:
 |---|---|
 | Test | ruff, 113 pruebas con Redis real, y reentrenamiento para comparar con el modelo versionado |
 | Build | promtool valida Prometheus y las alertas; build de la imagen y prueba de humo |
-| Deploy local | En `main`, construye la imagen del commit, verifica que sirva el modelo aprobado y la entrega como artefacto del run (7 días). `make desplegar-local` la baja con `gh`, la carga y levanta el sistema con ella |
+| Deploy local | En `main`, construye la imagen del commit, verifica que sirva el modelo aprobado y la entrega como artefacto del run (7 días). `deploy/desplegar_local.sh` la baja con `gh`, la carga y levanta el sistema con ella |
 | Deploy AWS (opcional) | Con `DEPLOY_AWS=true`, actualiza la EC2 al commit y verifica las URLs públicas; si la API no sirve el modelo aprobado, vuelve sola al commit anterior |
 
 ## 8. Conceptos transversales

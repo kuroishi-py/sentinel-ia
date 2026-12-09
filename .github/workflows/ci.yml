@@ -3,7 +3,7 @@ name: ci
 # test (pruebas), build (imagen) y deploy. En main, con los dos primeros en
 # verde:
 # - entregar-imagen: guarda la imagen probada del commit como artefacto del run
-#   (7 dias); `make desplegar-local` la baja con gh, la carga y la levanta. Es
+#   (7 dias); deploy/desplegar_local.sh la baja con gh, la carga y la levanta. Es
 #   el deploy de la demo local. (ghcr.io rechazo crear el paquete con el token
 #   del repositorio; el artefacto no depende de permisos de la cuenta duena.)
 # - deploy-aws: opcional, solo si la variable del repositorio DEPLOY_AWS es
@@ -109,7 +109,7 @@ jobs:
             echo "### Imagen entregada"
             echo "Artefacto \`sentinel-ia-imagen-${GITHUB_SHA}\` ($(du -h imagen.tar.gz | cut -f1), 7 días)."
             echo
-            echo "En el equipo de la demo: \`git pull && make desplegar-local\`"
+            echo "En el equipo de la demo: \`git pull && bash deploy/desplegar_local.sh\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-aws:
