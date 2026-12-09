@@ -40,9 +40,12 @@ LABEL org.opencontainers.image.title="SENTINEL-IA decision-api" \
 # OMP_NUM_THREADS=1: un hilo de OpenMP por proceso. La concurrencia la dan
 # los workers de gunicorn; sin esto, cada prediccion de XGBoost abre un hilo
 # por nucleo y los procesos se pelean la CPU (ver scorer.py).
+# METRICS_DIR: los 2 workers dejan ahi sus contadores y /metrics responde la
+# suma; sin eso Prometheus veria a uno u otro al azar (telemetry.SharedMetrics).
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     OMP_NUM_THREADS=1 \
+    METRICS_DIR=/tmp/sentinel-metrics \
     PATH="/opt/venv/bin:$PATH"
 
 # Usuario sin privilegios: la EP2 lo exige por PCI-DSS y minimo privilegio.

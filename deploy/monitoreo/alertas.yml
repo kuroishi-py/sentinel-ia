@@ -1,0 +1,66 @@
+# Alertas de SENTINEL-IA. Los umbrales salen de los objetivos de la EP2:
+# p99 interno < 30 ms (RNF1), degradadas < 1% y ningun evento perdido.
+# Se ven en http://localhost:9090/alerts y en el tablero de Grafana.
+
+groups:
+  - name: sentinel-ia
+    rules:
+      - alert: ApiCaida
+        expr: up{job="sentinel-api"} == 0
+        for: 30s
+        labels:
+          severidad: critica
+        annotations:
+          resumen: "decision-api no responde a Prometheus"
+          accion: "docker compose ps api; docker compose logs api. Mientras siga caida, la pasarela no recibe decisiones."
+
+      - alert: P99SobreObjetivo
+        # Aproximado desde el histograma (buckets de 1, 2, 5, 10, 20, 30... ms).
+        # Solo con trafico: sin solicitudes el cuantil no significa nada.
+        expr: |
+          histogram_quantile(0.99, sum by (le) (rate(sentinel_latency_ms_bucket[1m]))) > 30
+          and on() sum(rate(sentinel_requests_total[1m])) > 1
+        for: 1m
+        labels:
+          severidad: advertencia
+        annotations:
+          resumen: "p99 interno sobre 30 ms (objetivo RNF1 de la EP2)"
+          accion: "Revisar CPU de la tarea y latencia de Redis; escalar tareas si es carga."
+
+      - alert: DecisionesDegradadas
+        # Una degradada nunca se aprueba sola: cae en revision humana. Sobre 1%,
+        # el feature store o el modelo estan fallando.
+        expr: |
+          sum(rate(sentinel_degraded_total[2m])) / sum(rate(sentinel_requests_total[2m])) > 0.01
+        for: 1m
+        labels:
+          severidad: critica
+        annotations:
+          resumen: "Mas del 1% de las decisiones sale degradada a revision"
+          accion: "Revisar Redis (docker compose logs redis) y el presupuesto de 60 ms."
+
+      - alert: EventosDescartados
+        expr: increase(sentinel_events_dropped[5m]) > 0
+        labels:
+          severidad: advertencia
+        annotations:
+          resumen: "El bufer del publisher se lleno y se perdieron eventos"
+          accion: "RabbitMQ no esta recibiendo: docker compose logs rabbitmq. Esas decisiones no tendran explicacion."
+
+      - alert: ExplicacionesSinConsumidor
+        expr: sum(rabbitmq_detailed_queue_consumers{queue="shap.cases"}) == 0
+        for: 30s
+        labels:
+          severidad: critica
+        annotations:
+          resumen: "Nadie consume shap.cases: el shap-worker esta caido"
+          accion: "docker compose ps worker; los pagos siguen, pero los casos no llegan a Fraud Ops."
+
+      - alert: ColaDeExplicacionesCreciendo
+        expr: sum(rabbitmq_detailed_queue_messages_ready{queue="shap.cases"}) > 500
+        for: 2m
+        labels:
+          severidad: advertencia
+        annotations:
+          resumen: "Mas de 500 decisiones esperan su explicacion"
+          accion: "El shap-worker no da abasto: escalarlo o procesar SHAP por lotes."

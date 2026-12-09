@@ -58,6 +58,7 @@ services:
     environment:
       API_HOST: ${API_HOST:?Define API_HOST en .env, por ejemplo api.54-232-10-20.sslip.io}
       DASHBOARD_HOST: ${DASHBOARD_HOST:?Define DASHBOARD_HOST en .env}
+      GRAFANA_HOST: ${GRAFANA_HOST:?Define GRAFANA_HOST en .env, por ejemplo grafana.54-232-10-20.sslip.io}
       DASHBOARD_USER: ${DASHBOARD_USER:-fraudops}
       DASHBOARD_PASSWORD_HASH: ${DASHBOARD_PASSWORD_HASH:?Define DASHBOARD_PASSWORD_HASH en .env}
     volumes:

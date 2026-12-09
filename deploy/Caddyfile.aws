@@ -9,8 +9,9 @@
 #        API_HOST=api.54-232-10-20.sslip.io
 #        DASHBOARD_HOST=dashboard.54-232-10-20.sslip.io
 #    Let's Encrypt valida por el puerto 80, que debe estar abierto.
-# 2. La consola de Fraud Ops queda en Internet, asi que pide usuario y
-#    contrasena (hash bcrypt en DASHBOARD_PASSWORD_HASH).
+# 2. La consola de Fraud Ops y Grafana quedan en Internet, asi que piden
+#    usuario y contrasena (hash bcrypt en DASHBOARD_PASSWORD_HASH).
+#        GRAFANA_HOST=grafana.54-232-10-20.sslip.io
 #
 # Lo monta deploy/docker-compose.aws.yml. Las variables vienen de .env.
 
@@ -58,5 +59,18 @@
         {$DASHBOARD_USER} {$DASHBOARD_PASSWORD_HASH}
     }
     reverse_proxy dashboard:8501
+    import seguridad
+}
+
+# Grafana: el tablero de operacion. Prometheus no se publica: Grafana lo lee
+# por la red interna.
+{$GRAFANA_HOST} {
+    tls {
+        protocols tls1.3
+    }
+    basic_auth {
+        {$DASHBOARD_USER} {$DASHBOARD_PASSWORD_HASH}
+    }
+    reverse_proxy grafana:3000
     import seguridad
 }

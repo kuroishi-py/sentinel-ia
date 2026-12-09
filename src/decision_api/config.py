@@ -98,6 +98,12 @@ class Settings:
     # Por omision, merchant_risk.json junto al modelo.
     merchant_risk_path: str = field(default_factory=lambda: _env("MERCHANT_RISK_PATH", ""))
 
+    # --- Metricas -------------------------------------------------------------
+    # Con varios workers de gunicorn, cada uno escribe sus contadores aqui y
+    # /metrics responde la suma (telemetry.SharedMetrics). Vacio: cada proceso
+    # expone solo los suyos, que basta con un worker.
+    metrics_dir: str = field(default_factory=lambda: _env("METRICS_DIR", ""))
+
     @property
     def api_keys(self) -> dict[str, str]:
         """Clave -> cliente. Las entradas mal formadas se ignoran."""

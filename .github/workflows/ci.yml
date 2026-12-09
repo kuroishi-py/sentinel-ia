@@ -50,6 +50,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Configuracion de Prometheus y alertas validas (promtool)
+        run: |
+          docker run --rm --entrypoint promtool \
+            -v "$PWD/deploy/monitoreo:/etc/prometheus:ro" \
+            prom/prometheus:v2.55.1 check config /etc/prometheus/prometheus.yml
       - name: docker build
         run: docker build -t sentinel-ia:ci .
       - name: La API arranca y queda lista con el modelo versionado

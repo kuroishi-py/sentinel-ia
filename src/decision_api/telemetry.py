@@ -11,9 +11,13 @@ paquete no sirve de evidencia.
 
 from __future__ import annotations
 
+import contextlib
+import json
+import os
 import threading
 from collections import Counter, deque
 from collections.abc import Callable
+from pathlib import Path
 
 from .schemas import Decision
 
@@ -136,14 +140,32 @@ class Telemetry:
             "error_rate": round(rejected / seen, 6) if seen else 0.0,
         }
 
-    def render(self) -> str:
-        """Formato de exposicion de Prometheus."""
+    def export(self) -> dict:
+        """Contadores crudos del proceso, para sumarlos con los de otros workers."""
+        gauges = self._read_gauges()
         with self._lock:
-            total = self._requests
-            decisions = dict(self._decisions)
-            counters = dict(self._counters)
-            buckets = dict(self._buckets)
-            latency_sum = self._latency_sum
+            return {
+                "requests": self._requests,
+                "decisions": dict(self._decisions),
+                "counters": dict(self._counters),
+                "buckets": {str(edge): count for edge, count in self._buckets.items()},
+                "latency_sum": self._latency_sum,
+                "gauges": gauges,
+            }
+
+    def render(self, merged: dict | None = None) -> str:
+        """Formato de exposicion de Prometheus.
+
+        ``merged`` es la suma de varios ``export()`` (ver ``SharedMetrics``);
+        sin ella se exponen los contadores de este proceso.
+        """
+        data = merged if merged is not None else self.export()
+        total = data["requests"]
+        decisions = data["decisions"]
+        counters = data["counters"]
+        buckets = {int(float(edge)): count for edge, count in data["buckets"].items()}
+        latency_sum = data["latency_sum"]
+        gauges = data["gauges"]
 
         lines: list[str] = []
 
@@ -177,12 +199,86 @@ class Telemetry:
         lines.append(f"sentinel_latency_ms_sum {latency_sum:.3f}")
         lines.append(f"sentinel_latency_ms_count {total}")
 
-        for name, value in self._read_gauges().items():
-            lines.append(f"# HELP sentinel_{name} {self._gauges[name][0]}")
+        for name, value in gauges.items():
+            help_text = self._gauges[name][0] if name in self._gauges else name
+            lines.append(f"# HELP sentinel_{name} {help_text}")
             lines.append(f"# TYPE sentinel_{name} gauge")
             lines.append(f"sentinel_{name} {value:g}")
 
         return "\n".join(lines) + "\n"
+
+
+def merge_exports(exports: list[dict]) -> dict:
+    """Suma los ``export()`` de varios procesos en uno."""
+    out: dict = {"requests": 0, "decisions": Counter(), "counters": Counter(), "buckets": Counter(),
+                 "latency_sum": 0.0, "gauges": {}}
+    for data in exports:
+        out["requests"] += data.get("requests", 0)
+        out["decisions"].update(data.get("decisions", {}))
+        out["counters"].update(data.get("counters", {}))
+        out["buckets"].update(data.get("buckets", {}))
+        out["latency_sum"] += data.get("latency_sum", 0.0)
+        for name, value in data.get("gauges", {}).items():
+            out["gauges"][name] = out["gauges"].get(name, 0.0) + value
+    for key in ("decisions", "counters", "buckets"):
+        out[key] = dict(out[key])
+    return out
+
+
+class SharedMetrics:
+    """Suma la telemetria de todos los workers de gunicorn de una tarea.
+
+    Cada worker es un proceso con sus propios contadores, y Prometheus, al leer
+    /metrics, recibe la respuesta de uno solo al azar: los contadores saltarian
+    entre los valores de cada worker. Por eso cada worker escribe sus contadores
+    en ``directory`` cada ``interval_s`` segundos, y /metrics responde la suma de
+    todos los archivos (con los valores en vivo del proceso que atiende).
+
+    El directorio va en /tmp, que en el contenedor es memoria y comparten los
+    workers. El archivo de un worker que murio se conserva a proposito: sus
+    contadores siguen siendo parte del total de la tarea, y quitarlos haria que
+    el total bajara, que Prometheus lee como un reinicio.
+    """
+
+    def __init__(self, telemetry: Telemetry, directory: str, interval_s: float = 1.0, worker_id: str | None = None) -> None:
+        self._telemetry = telemetry
+        self._dir = Path(directory)
+        self._interval = interval_s
+        self._own = self._dir / f"{worker_id or os.getpid()}.json"
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        self._dir.mkdir(parents=True, exist_ok=True)
+        self.write()
+        self._thread = threading.Thread(target=self._loop, name="shared-metrics", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        self.write()
+
+    def _loop(self) -> None:
+        while not self._stop.wait(self._interval):
+            # Si falla, se reintenta en el proximo ciclo; /metrics sigue con lo ultimo.
+            with contextlib.suppress(OSError):
+                self.write()
+
+    def write(self) -> None:
+        tmp = self._own.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self._telemetry.export()), encoding="utf-8")
+        os.replace(tmp, self._own)
+
+    def collect(self) -> dict:
+        exports = [self._telemetry.export()]
+        for path in self._dir.glob("*.json"):
+            if path == self._own:
+                continue
+            try:
+                exports.append(json.loads(path.read_text(encoding="utf-8")))
+            except (OSError, ValueError):
+                continue  # un archivo a medio escribir no tumba /metrics
+        return merge_exports(exports)
 
 
 def _percentile(sorted_samples: list[float], fraction: float) -> float:

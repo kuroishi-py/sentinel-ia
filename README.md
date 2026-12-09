@@ -46,6 +46,8 @@ docker compose up -d --build
 | API sin TLS, solo local | <http://localhost:8000/docs> |
 | Dashboard sin TLS, solo local | <http://localhost:8501> |
 | RabbitMQ (guest/guest) | <http://localhost:15672> |
+| Grafana, tablero de operación (sin login, solo lectura) | <http://localhost:3000> |
+| Prometheus y sus alertas | <http://localhost:9090/alerts> |
 
 El certificado lo firma la CA local de Caddy. El navegador va a advertir; para
 que curl o Python confíen en él:
@@ -70,6 +72,16 @@ de historia y dispara una toma de cuenta o una prueba de tarjeta. Muestra cómo
 decide la API y, segundos después, la explicación SHAP que llega por RabbitMQ.
 Enlaces directos: `?vista=probar&escenario=ato`, `?vista=modelo` y
 `?vista=casos`.
+
+**Monitoreo.** Prometheus lee cada 5 s las métricas de la API y de RabbitMQ por
+la red interna (desde afuera, `/metrics` da 404) y evalúa seis alertas: API
+caída, p99 interno sobre 30 ms, más del 1% de decisiones degradadas, eventos
+perdidos, shap-worker caído y cola de explicaciones creciendo. Grafana abre
+directo en el tablero *SENTINEL-IA · Operación*: latencia p50/p95/p99,
+decisiones por segundo, rechazos en la puerta, el bus de eventos y las alertas.
+La configuración está en `deploy/monitoreo/`. La API corre con 2 workers;
+cada uno deja sus contadores en `METRICS_DIR` y `/metrics` responde la suma, para
+que Prometheus vea la tarea completa y no a un worker al azar.
 
 En Linux, para que el worker escriba en `data/`: `SENTINEL_UID=$(id -u) docker compose up -d`.
 
@@ -107,7 +119,7 @@ explicaciones. El modelo (`artifacts/model.json`) viene en el repositorio.
 ## Pruebas
 
 ```bash
-pytest                                  # 104 unitarias y de integracion (CP-01 a CP-22, CP-25)
+pytest                                  # 113 unitarias y de integracion (CP-01 a CP-22, CP-25, CP-26)
 pytest --cov=src --cov-report=term      # con cobertura
 ruff check src tests load dashboard scripts
 
@@ -132,7 +144,7 @@ Los datos de la portada salen de `docs/informe/portada.local.json`, que no se
 versiona: sin ese archivo, la portada queda con `[COMPLETAR]` (ver el
 docstring del script).
 
-Son 25 casos (CP-01 a CP-23, CP-20b y CP-25) en 110 funciones; la tabla está en
+Son 26 casos (CP-01 a CP-23, CP-20b, CP-25 y CP-26) en 119 funciones; la tabla está en
 [docs/EVIDENCIAS.md](docs/EVIDENCIAS.md#23-testing-y-calidad--ie10). Si hay un
 Redis en `REDIS_URL`, CP-20 compara además el feature store en Redis contra el
 de memoria. La CI (`.github/workflows/ci.yml`) corre ruff y pytest con Redis,
@@ -201,9 +213,10 @@ src/training/          Simulador, entrenamiento, benchmark ULB y despliegue en S
 src/demo/              Escenarios de demostracion y precarga para la prueba de carga
 dashboard/             Consola de Fraud Ops (Streamlit)
 deploy/Caddyfile       Borde TLS 1.3 (el papel del ALB en la EP2)
+deploy/monitoreo/      Prometheus, alertas y Grafana (fuente de datos y tablero)
 load/                  Locust y k6
 scripts/               Verificacion de seguridad del borde y generador del informe en PDF
-tests/                 25 casos de prueba, 110 funciones
+tests/                 26 casos de prueba, 119 funciones
 docs/                  RESULTADOS, EVIDENCIAS, RUBRICA, DEFENSA, AWS, diagramas, capturas e informe
 ```
 

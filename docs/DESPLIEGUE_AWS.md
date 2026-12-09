@@ -87,7 +87,11 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST $API/v1/score -d '{}'     # 401
 ```
 
 Swagger en `$API/docs` (botón *Authorize*) y la consola en
-`https://dashboard.<ip-con-guiones>.sslip.io`.
+`https://dashboard.<ip-con-guiones>.sslip.io`. Grafana queda en
+`https://grafana.<ip-con-guiones>.sslip.io`, con el mismo usuario y contraseña
+de la consola; Prometheus no se publica, Grafana lo lee por la red interna.
+Una instancia creada antes de agregar Grafana no tiene `GRAFANA_HOST` en su
+`.env`: hay que agregarlo (y `GRAFANA_ADMIN_PASSWORD`) o volver a desplegar.
 
 ### 6. Prueba de carga desde CloudShell
 

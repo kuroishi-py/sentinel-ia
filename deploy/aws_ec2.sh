@@ -131,6 +131,7 @@ Instancia:   $INSTANCE ($TYPE, $REGION)
 IP publica:  $PUBLIC_IP
 API:         https://api.${IP_DASHED}.sslip.io/docs
 Dashboard:   https://dashboard.${IP_DASHED}.sslip.io
+Grafana:     https://grafana.${IP_DASHED}.sslip.io  (mismo usuario y contrasena; admin de Grafana: admin / la misma contrasena)
 Usuario del dashboard:     fraudops
 Contrasena del dashboard:  $DASHBOARD_PASSWORD
 API key (X-API-Key):       $API_KEY

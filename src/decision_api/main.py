@@ -38,7 +38,7 @@ from .publisher import build_publisher
 from .ratelimit import TokenBucketLimiter
 from .schemas import DecisionEvent, HealthStatus, ScoreRequest, ScoreResponse
 from .scorer import ModelLoader
-from .telemetry import Telemetry
+from .telemetry import SharedMetrics, Telemetry
 
 logging.basicConfig(
     level=logging.INFO,
@@ -104,6 +104,10 @@ class AppState:
             rate=self.settings.rate_limit_rps,
             burst=self.settings.rate_limit_burst,
         )
+        self.shared_metrics: SharedMetrics | None = None
+        if self.settings.metrics_dir:
+            self.shared_metrics = SharedMetrics(self.telemetry, self.settings.metrics_dir)
+            self.shared_metrics.start()
         self.ready = True
 
     def _connect_redis(self):
@@ -139,6 +143,8 @@ class AppState:
         return None
 
     def close(self) -> None:
+        if self.shared_metrics is not None:
+            self.shared_metrics.stop()
         self.publisher.close()
 
 
@@ -379,7 +385,9 @@ async def health_ready(response: Response) -> HealthStatus:
 async def metrics() -> str:
     if state is None:
         return ""
-    return state.telemetry.render()
+    # Con varios workers, la suma de todos: Prometheus ve la tarea completa.
+    merged = state.shared_metrics.collect() if state.shared_metrics is not None else None
+    return state.telemetry.render(merged)
 
 
 @app.get("/v1/stats", summary="Resumen del servicio en JSON")
@@ -387,7 +395,8 @@ async def stats() -> dict:
     """p50, p95 y p99 de las ultimas 10.000 decisiones, conteos y estado.
 
     Con varios workers cada proceso tiene su propia telemetria: esto es la de
-    quien atiende la solicitud. Prometheus suma todos al hacer scrape por tarea.
+    quien atiende la solicitud. /metrics, en cambio, suma todos los workers
+    (METRICS_DIR), y Grafana grafica esa suma.
     """
     if state is None:
         return {}

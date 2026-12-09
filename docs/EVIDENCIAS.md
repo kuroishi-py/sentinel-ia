@@ -85,6 +85,10 @@ Detalle y números: [RESULTADOS.md §1](RESULTADOS.md#1-modelo).
   - En local: logs JSON del borde (sin la API key), la API y el worker en
     [logs_servicios.txt](evidencias/logs_servicios.txt), más
     [metricas_prometheus.txt](evidencias/metricas_prometheus.txt).
+  - Monitoreo continuo (EFT): Prometheus con seis alertas y Grafana con el
+    tablero de operación, en [15_grafana.png](evidencias/15_grafana.png) y
+    [monitoreo_prometheus_grafana.txt](evidencias/monitoreo_prometheus_grafana.txt):
+    suma exacta de los workers y una alerta disparada al apagar el shap-worker.
 
 ### 1.3 Integración de servicios · IE7
 
@@ -148,8 +152,9 @@ Detalle y números: [RESULTADOS.md §1](RESULTADOS.md#1-modelo).
 ### 2.3 Testing y calidad · IE10
 
 - `[x]` **Mínimo 10 casos de prueba**
-  - 25 casos (CP-01 a CP-23, CP-20b y CP-25) en 110 funciones: 104 unitarias
-    y de integración, y 6 de punta a punta.
+  - 26 casos (CP-01 a CP-23, CP-20b, CP-25 y CP-26) en 119 funciones: 113
+    unitarias y de integración, y 6 de punta a punta. CP-26 se agregó para la
+    EFT, con Prometheus y Grafana.
   - [pruebas_unitarias_integracion.txt](evidencias/pruebas_unitarias_integracion.txt).
 
   | Caso | Qué verifica | Archivo |
@@ -179,6 +184,7 @@ Detalle y números: [RESULTADOS.md §1](RESULTADOS.md#1-modelo).
   | CP-22 | La explicación SHAP es exacta y nombra las señales del fraude | `test_model_features.py` |
   | CP-23 | Interoperabilidad: TLS → API → Redis → RabbitMQ → worker → caso | `test_e2e.py` |
   | CP-25 | Backend de SageMaker: mismo modelo y contrato que la API, sin arriesgar el pago | `test_sagemaker.py` |
+  | CP-26 | `/metrics` suma los 2 workers; Grafana y las alertas consultan series que existen | `test_monitoreo.py` |
 
 - `[x]` **Latencia p50, p95 y p99, throughput y tasa de errores**
   - [RESULTADOS.md §2.1](RESULTADOS.md#21-pico-del-caso-116-txs-durante-3-minutos).

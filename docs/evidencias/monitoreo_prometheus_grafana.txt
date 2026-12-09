@@ -1,0 +1,38 @@
+# Monitoreo con Prometheus y Grafana - 2026-12-09, sistema completo en docker compose local
+
+## Destinos que lee Prometheus (http://localhost:9090/targets)
+sentinel-api    up   (api:8000/metrics, suma de los 2 workers)
+rabbitmq        up   (rabbitmq:15692/metrics)
+rabbitmq-colas  up   (rabbitmq:15692/metrics/detailed, cola shap.cases)
+prometheus      up
+
+## La suma de los workers es exacta
+300 solicitudes enviadas a /v1/score por la red interna.
+sentinel_requests_total antes: 20659 | despues (20 lecturas de /metrics): 20959 | diferencia: 300
+/v1/stats de cada worker: 9303 y 11656 (9303 + 11656 = 20959)
+resets(sentinel_requests_total[2m]) = 0
+
+## Costo de sumar los workers (dentro del contenedor de la API)
+escribir los contadores del worker, cada 1 s:     340 us
+/metrics, sumar y dar formato, cada 5 s:          210 us
+Menos del 0,05% de una CPU.
+
+## Alertas cargadas (promtool check config: SUCCESS, 6 reglas)
+ApiCaida, P99SobreObjetivo, DecisionesDegradadas, EventosDescartados,
+ExplicacionesSinConsumidor, ColaDeExplicacionesCreciendo
+
+## Una alerta disparada de verdad
+docker compose stop worker
+-> ExplicacionesSinConsumidor: firing a los 40 s (for: 30s + intervalo de evaluacion)
+docker compose start worker -> se resuelve sola
+
+## Grafana bajo carga (k6, 116 tx/s) - captura 15_grafana.png
+Solicitudes por segundo: 111,3 | p99 interno (aproximado desde el histograma): 28,6 ms
+Degradadas (5 min): 0,02% | Esperando explicacion: 0 | Alertas activas: 0
+Publicados por la API y entregados al shap-worker van parejos (~116/s).
+
+## Nota sobre la latencia de hoy
+En esta maquina, el 9-12-2026, k6 midio p99 de 120 a 2000 ms segun la corrida,
+con y sin la suma de workers por igual, y la API bajo el 1% de CPU: la demora
+estaba en la red de Docker Desktop, no en el servicio. Las cifras de
+rendimiento del informe (p99 de 4,5 ms) son las del 26 y 27-11-2026.

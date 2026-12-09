@@ -2,7 +2,7 @@
 
 Presentación de apoyo: [EFT_Equipo7_SENTINEL-IA.pptx](EFT_Equipo7_SENTINEL-IA.pptx)
 (y su [PDF](EFT_Equipo7_SENTINEL-IA.pdf), que GitHub muestra directo). Son 6
-láminas para presentar y 5 de respaldo para las preguntas. La pauta sugiere
+láminas para presentar y 6 de respaldo para las preguntas. La pauta sugiere
 máximo 6 láminas. Postman: [SENTINEL-IA.postman_collection.json](SENTINEL-IA.postman_collection.json).
 
 Las cifras salen de [RESULTADOS.md](../RESULTADOS.md) y del informe de la EP3.
@@ -51,7 +51,11 @@ exige la pauta y lo pregunta IE27.
 2. Si la instancia EC2 se reinició, la IP pública cambia. La URL es
    `https://dashboard.<IP-con-guiones>.sslip.io` y la API
    `https://api.<IP-con-guiones>.sslip.io`. Verificar las dos en el navegador.
-3. Si se va a mostrar el endpoint de SageMaker, desplegarlo esa misma mañana
+3. Grafana queda en `https://grafana.<IP-con-guiones>.sslip.io`, con el mismo
+   usuario y contraseña de la consola. Si la instancia se creó antes de que
+   existiera Grafana, hay que volver a desplegarla (o agregar `GRAFANA_HOST` y
+   `GRAFANA_ADMIN_PASSWORD` a su `.env`).
+4. Si se va a mostrar el endpoint de SageMaker, desplegarlo esa misma mañana
    ([DESPLIEGUE_AWS.md](../DESPLIEGUE_AWS.md) §3) y **borrarlo al terminar**.
    Si no, usar las capturas 08 y 09.
 
@@ -65,8 +69,15 @@ exige la pauta y lo pregunta IE27.
 3. Consola, calidad del modelo: `<consola>/?vista=modelo`
 4. Swagger: `<api>/docs`
 5. RabbitMQ (solo local): <http://localhost:15672>, guest/guest
-6. CloudWatch: grupos de logs `/sentinel-ia/*` y la métrica `ModelLatency` del endpoint
-7. Carpeta `docs/evidencias/` abierta, por si AWS falla
+6. Grafana: tablero *SENTINEL-IA · Operación* (local: <http://localhost:3000>, abre sin login)
+7. Prometheus, alertas: <http://localhost:9090/alerts> (solo local)
+8. CloudWatch: grupos de logs `/sentinel-ia/*` y la métrica `ModelLatency` del endpoint
+9. Carpeta `docs/evidencias/` abierta, por si AWS falla
+
+Para que Grafana muestre curvas y no ceros, deja corriendo una carga suave
+durante la presentación:
+`docker compose exec api python -m src.demo.seed --users 20000` y después
+`DURACION=20m TASA=20 docker compose --profile carga run --rm k6`.
 
 **Postman**
 1. Importar `SENTINEL-IA.postman_collection.json`.
@@ -140,7 +151,7 @@ entorno, `SCORER_BACKEND`. Esa flexibilidad estaba en el diseño.
 >
 > **Token bucket por cliente:** un solo cliente ofreció 857 solicitudes por segundo; recibió 26.357 respuestas 429 y el servicio no tuvo ningún error.
 >
-> A la derecha está el grado de cumplimiento de cada principio. Cumplimos escalabilidad, flexibilidad, seguridad y confiabilidad, con evidencia. Observabilidad está parcial: tenemos métricas en formato Prometheus, percentiles en la consola y CloudWatch, pero no tableros de Grafana ni alertas. Es lo siguiente que haríamos.
+> A la derecha está el grado de cumplimiento de cada principio, cada uno con su evidencia. En observabilidad, Prometheus lee la API y RabbitMQ cada 5 segundos, Grafana lo grafica y hay seis alertas. Las probamos: al apagar el shap-worker, la alerta se disparó a los 40 segundos.
 
 ### Lámina 5 · Demo en vivo (3:00) · IE20, IE18, IE22, IE16
 
@@ -166,10 +177,14 @@ Cada paso lo narra un integrante distinto. Maneja el teclado uno solo.
    decisión, score y latencia. Solicitud 6: un número de tarjeta en un campo
    devuelve 422. *"La respuesta a la pasarela no trae la explicación: eso
    facilitaría extraer el modelo."*
-5. **Monitoreo (40 s).** En la consola, los p50, p95 y p99 y el conteo de
-   decisiones. En CloudWatch, los logs `/sentinel-ia/*` y la métrica
-   `ModelLatency` del endpoint. Solicitud 7 de Postman: `/metrics` da 404 desde
-   afuera, porque las métricas solo se ven en la red interna.
+5. **Monitoreo (40 s).** En Grafana: solicitudes por segundo, p99 contra la
+   línea de 30 ms, decisiones por tipo y el bus de eventos, con lo publicado por
+   la API y lo entregado al worker parejos. *"Prometheus lee las métricas por la
+   red interna; desde afuera no existen."* Lo muestra la solicitud 7 de Postman:
+   `/metrics` da 404. Si sobra tiempo, en CloudWatch los logs `/sentinel-ia/*`.
+   Opcional, si el docente pregunta por las alertas: `docker compose stop
+   worker`. A los ~40 s, *Alertas activas* pasa a 1 (`ExplicacionesSinConsumidor`).
+   Después, `docker compose start worker`.
 
 **Cierre de la demo:**
 > La pasarela recibe solo la decisión. El analista recibe el caso con el motivo en su idioma.
@@ -177,7 +192,7 @@ Cada paso lo narra un integrante distinto. Maneja el teclado uno solo.
 ### Lámina 6 · Resultados y costos (1:00) · IE25, IE22, IE20
 
 **Decir:**
-> Cuatro números. El p99 es de 4,5 ms en local y 28 ms en AWS, con una meta de 100. Al rechazo, el modelo tiene precision 0,87 y recall 0,83, medidos en 14 días que nunca vio: la partición es temporal. Hay 110 pruebas en 25 casos, y el CI las corre con un Redis real en cada cambio. Y la capacidad medida baja el costo de la API en un 57%.
+> Cuatro números. El p99 es de 4,5 ms en local y 28 ms en AWS, con una meta de 100. Al rechazo, el modelo tiene precision 0,87 y recall 0,83, medidos en 14 días que nunca vio: la partición es temporal. Hay 119 pruebas en 26 casos, y el CI las corre con un Redis real en cada cambio. Y la capacidad medida baja el costo de la API en un 57%.
 >
 > El gráfico resume la elección de la plataforma AIaaS. SageMaker Serverless es barato, entre 2,5 y 12 dólares al mes a un millón de transacciones diarias, pero dejó el 21% de los pagos en revisión. Un endpoint de instancia evita el arranque en frío, pero cuesta unos 298 dólares al mes, cuatro veces la API completa, para un modelo que tarda 2 ms. Por eso SageMaker queda para lotes, evaluación en sombra y prueba de versiones nuevas.
 >
@@ -191,6 +206,7 @@ Cada paso lo narra un integrante distinto. Maneja el teclado uno solo.
 |---|---|
 | AWS no responde o la IP cambió | Pasar a la versión local y mostrar las capturas 11 a 14 de `docs/evidencias/` |
 | La consola no carga | `docker compose restart dashboard`; mientras, mostrar Swagger o Postman |
+| Grafana en cero o sin datos | Falta tráfico: correr k6 con una tasa baja (sección 1). Si no carga: `docker compose restart grafana`, y mostrar la captura 15 |
 | La explicación no aparece | `docker compose logs worker`; mostrar la pestaña de casos con casos anteriores |
 | Postman rechaza el certificado | Settings → desactivar *SSL certificate verification* |
 | Sin internet | Todo lo local funciona sin internet, salvo AWS y los túneles |
@@ -235,11 +251,23 @@ La API tiene un SLA de milisegundos; el SHAP es más caro y no tiene apuro. Si
 corrieran en el mismo proceso, un pico de revisiones subiría la latencia de
 todos los pagos. Separados, cada uno escala con su propia métrica.
 
+**¿Cómo monitorean el sistema?**
+- Prometheus lee cada 5 s `/metrics` de la API y las métricas de RabbitMQ, por la red interna.
+- Grafana tiene un tablero con latencia p50/p95/p99, decisiones por tipo, rechazos en la puerta, bus de eventos y alertas.
+- Las seis alertas son: API caída, p99 sobre 30 ms, más del 1% degradadas, eventos perdidos, worker sin consumir y cola creciendo.
+- En AWS, además, CloudWatch con los logs de cada contenedor.
+
+**¿Qué problema tuvieron al conectar Prometheus?**
+La API corre con 2 workers de gunicorn y cada uno lleva sus contadores. Prometheus
+recibía la respuesta de uno al azar, así que los contadores saltaban. Ahora cada
+worker deja sus contadores en `/tmp` cada segundo y `/metrics` responde la suma.
+Lo verificamos: 300 solicitudes enviadas, 300 contadas, aunque las atendieron
+los dos workers. Cuesta menos del 0,05% de una CPU.
+
 **¿Qué principio cumplen menos?**
-Observabilidad. Hay métricas en formato Prometheus en `/metrics`, percentiles en
-la consola y logs en CloudWatch, pero no hay Prometheus recolectando ni tableros
-de Grafana con alertas. Con más tiempo: Prometheus recolectando `/metrics`,
-Grafana con p99 y tasa de degradadas, y una alerta si el p99 pasa de 30 ms.
+Ahora, la alta disponibilidad real: en el laboratorio es una sola EC2. El diseño
+reparte 3 tareas en 3 zonas, y medimos que una zona caída sigue bajo 30 ms, pero
+eso no se desplegó en AWS Academy.
 
 **¿Cómo es el CI/CD?**
 GitHub Actions en cada push y PR:
@@ -272,7 +300,9 @@ entrenamiento sobre 284.807 transacciones reales, con precision 0,872 y recall
 - **De carga:** k6 y Locust a 116 tx/s.
 - **De seguridad:** `scripts/verificar_seguridad.py`.
 
-Son 25 casos en 110 funciones. La lámina 10 del respaldo tiene la tabla.
+Son 26 casos en 119 funciones. La lámina 10 del respaldo tiene la tabla. CP-26
+verifica que `/metrics` sume bien los workers y que Grafana y las alertas
+consulten series que existen.
 
 **¿Qué optimizaron gracias a las pruebas?**
 - Un hilo de XGBoost por proceso: p99 interno de 62 a 3,5 ms.
@@ -323,7 +353,7 @@ declara como trabajo futuro, como en la lámina 4.
 
 | Pide la EFT | Estado | Qué falta |
 |---|---|---|
-| Monitoreo con Prometheus y Grafana | Parcial | `/metrics` existe; faltan el servidor Prometheus, los tableros de Grafana y las alertas |
+| Monitoreo con Prometheus y Grafana | Hecho | `deploy/monitoreo/`: Prometheus, 6 alertas y tablero de Grafana; probado el 9-12-2026 (captura 15) |
 | CI/CD con build, test y deploy | Parcial | El CI hace build y test; el deploy es un script manual |
 | C4 en los cuatro niveles, en el informe | Parcial | El informe de la EP3 trae despliegue y secuencia; los cuatro niveles están en las láminas 2 y 9 |
 | Documentación arc42 completa | Revisar | El arc42 de la EP2 no está en este repositorio |
