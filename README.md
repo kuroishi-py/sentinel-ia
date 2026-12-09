@@ -147,9 +147,15 @@ docstring del script).
 Son 26 casos (CP-01 a CP-23, CP-20b, CP-25 y CP-26) en 119 funciones; la tabla está en
 [docs/EVIDENCIAS.md](docs/EVIDENCIAS.md#23-testing-y-calidad--ie10). Si hay un
 Redis en `REDIS_URL`, CP-20 compara además el feature store en Redis contra el
-de memoria. La CI (`.github/workflows/ci.yml`) corre ruff y pytest con Redis,
-controla que el modelo versionado corresponda al entrenamiento y levanta la
-imagen.
+de memoria. La CI (`.github/workflows/ci.yml`) tiene tres etapas:
+- **test:** ruff, pytest con Redis y el control de que el modelo versionado
+  corresponda al entrenamiento.
+- **build:** valida Prometheus con promtool y construye y levanta la imagen.
+- **deploy:** en `main` y con las otras dos en verde, actualiza la instancia
+  EC2 al commit, verifica las URLs públicas y vuelve sola al commit anterior si
+  la API no queda sirviendo el modelo aprobado. Se activa con la variable del
+  repositorio `DEPLOY_AWS=true`; ver
+  [docs/DESPLIEGUE_AWS.md §8](docs/DESPLIEGUE_AWS.md#8-despliegue-continuo-desde-github-actions).
 
 ### Carga
 

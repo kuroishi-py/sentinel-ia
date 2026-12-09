@@ -1,9 +1,15 @@
 name: ci
 
+# build (imagen), test (pruebas) y deploy (deploy-aws). El deploy corre solo en
+# main, despues de que los otros dos pasan, y solo si la variable del
+# repositorio DEPLOY_AWS es "true": las credenciales de AWS Academy vencen al
+# cerrar el laboratorio, y sin esa variable cada push quedaria en rojo. Tambien
+# se lanza a mano desde Actions (workflow_dispatch). Ver docs/DESPLIEGUE_AWS.md.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   pruebas:
@@ -62,7 +68,91 @@ jobs:
           docker run -d --name api -p 8000:8000 \
             -e FEATURE_STORE=memory -e PUBLISHER_ENABLED=false -e API_KEYS=ci:clave-ci \
             -v "$PWD/artifacts:/app/artifacts:ro" sentinel-ia:ci
-          for i in $(seq 1 30); do curl -sf localhost:8000/health/ready && break; sleep 2; done
+          for _ in $(seq 1 30); do curl -sf localhost:8000/health/ready && break; sleep 2; done
           curl -sf localhost:8000/health/ready | grep -q '"model_version":"v1.0.0-sim"'
           curl -sf -X POST localhost:8000/v1/score -H 'X-API-Key: clave-ci' -H 'content-type: application/json' \
             -d '{"id_tx":"tx-ci-humo-01","user_token":"usr_ci_0001","merchant_id":"mrc_0002","amount":19990,"currency":"CLP","country":"CL"}'
+
+  deploy-aws:
+    needs: [pruebas, imagen]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && vars.DEPLOY_AWS == 'true'))
+    runs-on: ubuntu-latest
+    # Un despliegue a la vez; el siguiente espera, no cancela al que va a medias.
+    concurrency:
+      group: deploy-aws
+      cancel-in-progress: false
+    environment:
+      name: aws-academy
+      url: ${{ steps.instancia.outputs.url }}
+    env:
+      AWS_DEFAULT_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Credenciales del laboratorio vigentes
+        run: |
+          if ! aws sts get-caller-identity --query Arn --output text; then
+            echo "::error::Credenciales de AWS ausentes o vencidas. Copiar las de AWS Details del Learner Lab a los secrets AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY y AWS_SESSION_TOKEN (docs/DESPLIEGUE_AWS.md)."
+            exit 1
+          fi
+          if [ -z "${{ secrets.EC2_SSH_KEY != '' && 'si' || '' }}" ]; then
+            echo "::error::Falta el secret EC2_SSH_KEY (el contenido de ~/.ssh/sentinel-ia.pem de CloudShell)."
+            exit 1
+          fi
+
+      - name: Instancia sentinel-ia
+        id: instancia
+        run: |
+          read -r IP SG < <(aws ec2 describe-instances \
+            --filters Name=tag:Name,Values=sentinel-ia Name=instance-state-name,Values=running \
+            --query 'Reservations[0].Instances[0].[PublicIpAddress,SecurityGroups[0].GroupId]' --output text)
+          if [ -z "$IP" ] || [ "$IP" = "None" ]; then
+            echo "::error::No hay una instancia sentinel-ia encendida. Crearla con deploy/aws_ec2.sh o encender el laboratorio."
+            exit 1
+          fi
+          HOST=${IP//./-}.sslip.io
+          { echo "ip=$IP"; echo "sg=$SG"; echo "host=$HOST"; echo "url=https://dashboard.$HOST"; } >> "$GITHUB_OUTPUT"
+          echo "Instancia en $IP, grupo de seguridad $SG"
+
+      - name: Abrir SSH solo para este runner
+        run: |
+          RUNNER_IP=$(curl -fsS https://checkip.amazonaws.com | tr -d '[:space:]')
+          echo "RUNNER_IP=$RUNNER_IP" >> "$GITHUB_ENV"
+          aws ec2 authorize-security-group-ingress --group-id "${{ steps.instancia.outputs.sg }}" \
+            --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=${RUNNER_IP}/32,Description=ci-deploy}]" >/dev/null
+          echo "Puerto 22 abierto para $RUNNER_IP/32 mientras dura el despliegue"
+
+      - name: Desplegar ${{ github.sha }} en la instancia
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/sentinel-ia.pem
+          chmod 600 ~/.ssh/sentinel-ia.pem
+          ssh -i ~/.ssh/sentinel-ia.pem -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 \
+            "ec2-user@${{ steps.instancia.outputs.ip }}" "bash -s -- ${{ github.sha }}" < deploy/actualizar_ec2.sh
+
+      - name: Verificar desde Internet
+        run: |
+          API="https://api.${{ steps.instancia.outputs.host }}"
+          VERSION=$(jq -r .model_version artifacts/metadata.json)
+          set -x
+          # La version del modelo aprobado en este commit, no el scorer de respaldo.
+          curl -fsS "$API/health/ready" | jq -e --arg v "$VERSION" '.model_version == $v'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/v1/score" -H 'content-type: application/json' -d '{}')" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$API/metrics")" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' "https://dashboard.${{ steps.instancia.outputs.host }}")" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' "https://grafana.${{ steps.instancia.outputs.host }}")" = 401
+
+      - name: Cerrar SSH
+        if: always() && env.RUNNER_IP != ''
+        run: |
+          aws ec2 revoke-security-group-ingress --group-id "${{ steps.instancia.outputs.sg }}" \
+            --protocol tcp --port 22 --cidr "${RUNNER_IP}/32" >/dev/null || true
+          rm -f ~/.ssh/sentinel-ia.pem

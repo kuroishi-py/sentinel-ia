@@ -270,15 +270,26 @@ reparte 3 tareas en 3 zonas, y medimos que una zona caída sigue bajo 30 ms, per
 eso no se desplegó en AWS Academy.
 
 **¿Cómo es el CI/CD?**
-GitHub Actions en cada push y PR:
-- ruff;
-- 104 pruebas con Redis real;
-- control de que el modelo versionado sea el que sale del entrenamiento;
-- construcción de la imagen y prueba de humo.
+GitHub Actions, en tres etapas:
+- **Test**, en cada push y PR: ruff, 113 pruebas con Redis real y el control
+  de que el modelo versionado sea el que sale del entrenamiento.
+- **Build:** valida la configuración de Prometheus con promtool, construye la
+  imagen y la levanta con una prueba de humo.
+- **Deploy**, solo en `main` y con las dos anteriores en verde: abre el puerto
+  22 solo para el runner y actualiza la EC2 al commit exacto. Verifica desde
+  Internet que la API sirva el modelo aprobado, que pida API key y que
+  `/metrics` no se vea. Al final vuelve a cerrar el puerto.
 
-El despliegue en AWS se hace con `deploy/aws_ec2.sh` desde CloudShell, y no lo
-dispara el pipeline: AWS Academy entrega credenciales temporales que no se
-pueden guardar en GitHub.
+Si la API no queda sirviendo el modelo aprobado, el deploy vuelve solo al
+commit anterior. Lo probamos con un commit roto a propósito, el modelo
+inexistente. Un detalle que encontramos: sin modelo, la API se declara lista
+igual (manda todo a revisión, que es su degradación), así que la verificación
+compara la versión del modelo y no solo el health check.
+
+**¿Por qué el deploy no corre siempre?**
+Las credenciales de AWS Academy vencen al cerrar el laboratorio. El deploy
+automático se activa con la variable `DEPLOY_AWS=true` cuando el laboratorio
+está encendido, y también se puede lanzar a mano desde Actions.
 
 ### Componentes implementados
 
@@ -354,7 +365,7 @@ declara como trabajo futuro, como en la lámina 4.
 | Pide la EFT | Estado | Qué falta |
 |---|---|---|
 | Monitoreo con Prometheus y Grafana | Hecho | `deploy/monitoreo/`: Prometheus, 6 alertas y tablero de Grafana; probado el 9-12-2026 (captura 15) |
-| CI/CD con build, test y deploy | Parcial | El CI hace build y test; el deploy es un script manual |
+| CI/CD con build, test y deploy | Hecho | Job `deploy-aws` con rollback automático. Falta cargar los secrets y `DEPLOY_AWS=true` cuando se encienda el laboratorio ([DESPLIEGUE_AWS.md §8](../DESPLIEGUE_AWS.md#8-despliegue-continuo-desde-github-actions)) |
 | C4 en los cuatro niveles, en el informe | Parcial | El informe de la EP3 trae despliegue y secuencia; los cuatro niveles están en las láminas 2 y 9 |
 | Documentación arc42 completa | Revisar | El arc42 de la EP2 no está en este repositorio |
 | Proceso de testeo en diez pasos (8 de 10 en el video) | Revisar | Mapear las pruebas existentes a los diez pasos del curso |

@@ -123,7 +123,60 @@ unas 20 transacciones antes de medir y anotar el arranque como hallazgo.
 | CPU de la instancia durante la carga | EC2 → la instancia → Monitoreo |
 | Swagger y dashboard públicos | Las URLs del paso 5 |
 
-### 8. Limpieza
+### 8. Despliegue continuo desde GitHub Actions
+
+Con la instancia creada (paso 4), cada push a `main` puede desplegarse solo.
+El job `deploy-aws` de `.github/workflows/ci.yml` corre después de que pasan
+las pruebas y la construcción de la imagen:
+
+1. Comprueba que las credenciales del laboratorio sigan vigentes.
+2. Busca la instancia encendida con la etiqueta `Name=sentinel-ia` y su grupo de seguridad.
+3. Abre el puerto 22 solo para la IP del runner de GitHub. El paso final lo
+   vuelve a cerrar, también si algo falla.
+4. Por SSH corre `deploy/actualizar_ec2.sh <commit>` en la instancia, que:
+   - deja el repositorio en ese commit;
+   - completa el `.env` si falta algo nuevo (por ejemplo `GRAFANA_HOST`);
+   - levanta lo que cambió con `docker compose up --build`;
+   - espera a que la API sirva la versión del modelo aprobado en ese commit
+     (`artifacts/metadata.json`).
+
+   Si en 3 minutos no lo logra, vuelve al commit anterior y el job queda en rojo.
+5. Verifica desde Internet: la versión del modelo en `/health/ready`, 401 sin
+   API key, 404 en `/metrics` y la consola y Grafana pidiendo contraseña.
+
+**Configurarlo, una vez por cuenta.** En GitHub → Settings → Secrets and
+variables → Actions:
+
+| Tipo | Nombre | Valor |
+|---|---|---|
+| Secret | `EC2_SSH_KEY` | El contenido de `~/.ssh/sentinel-ia.pem` de CloudShell (`cat ~/.ssh/sentinel-ia.pem`) |
+| Secret | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Learner Lab → *AWS Details* → *Show* en AWS CLI |
+| Variable | `DEPLOY_AWS` | `true` para desplegar en cada push a `main` |
+| Variable | `AWS_REGION` | Opcional; por omisión `us-east-1` |
+
+Las credenciales de Learner Lab **vencen al cerrar la sesión** (unas 4 horas).
+Hay que copiarlas de nuevo cada vez que se inicia el laboratorio, o el job
+falla con un mensaje que lo dice. Desde un equipo con `gh` autenticado y el
+repositorio clonado, cada comando pide el valor; se pega el de *AWS Details*:
+
+```bash
+gh secret set AWS_ACCESS_KEY_ID
+gh secret set AWS_SECRET_ACCESS_KEY
+gh secret set AWS_SESSION_TOKEN
+gh secret set EC2_SSH_KEY < sentinel-ia.pem     # una vez: la llave bajada de CloudShell
+gh variable set DEPLOY_AWS --body true
+```
+
+Sin `DEPLOY_AWS=true`, los push no despliegan y la CI no queda en rojo cuando
+el laboratorio está apagado. Para desplegar a mano: Actions → *ci* → *Run
+workflow* en `main`. GitHub registra cada despliegue en el entorno
+`aws-academy`, con el enlace a la consola.
+
+Probado el 9-12-2026 con la instancia simulada en Docker (sin AWS):
+- **Despliegue normal:** de `2ffbece` a `ade2681`; agregó `GRAFANA_HOST` al `.env` y dejó los 8 contenedores sanos.
+- **Commit roto a propósito** (modelo inexistente): no pasó la verificación y la instancia volvió sola a `ade2681`, que siguió sirviendo `v1.0.0-sim`.
+
+### 9. Limpieza
 
 Learner Lab detiene la instancia al cerrar la sesión y la vuelve a encender al
 iniciarla; con la IP elástica, las URLs no cambian. Al terminar la evaluación:
