@@ -20,10 +20,9 @@ name: sentinel-ia
 x-api-key: &api-key ${SENTINEL_API_KEY:-sentinel-demo-local}
 
 # Imagen de api, worker y dashboard. Por omision se construye aqui
-# (sentinel-ia:local). Para usar la que la CI probo y publico para un commit:
-#   SENTINEL_IMAGE=ghcr.io/kuroishi-py/sentinel-ia:<commit> docker compose pull api worker dashboard
-#   SENTINEL_IMAGE=ghcr.io/kuroishi-py/sentinel-ia:<commit> docker compose up -d --no-build
-# (make desplegar-local lo hace con el commit actual).
+# (sentinel-ia:local). make desplegar-local usa en cambio la que la CI probo
+# para el commit actual (SENTINEL_IMAGE=sentinel-ia:<commit>, cargada desde el
+# artefacto del run).
 
 # Raiz de solo lectura para los contenedores propios (EP2 7.1 y RT5): si algo
 # logra ejecutar codigo dentro, no puede modificar la imagen. Lo unico que se

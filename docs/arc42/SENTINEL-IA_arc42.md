@@ -277,7 +277,7 @@ GitHub Actions (`.github/workflows/ci.yml`) en cada push y PR:
 |---|---|
 | Test | ruff, 113 pruebas con Redis real, y reentrenamiento para comparar con el modelo versionado |
 | Build | promtool valida Prometheus y las alertas; build de la imagen y prueba de humo |
-| Deploy local | En `main`, publica la imagen versionada en GitHub Container Registry (`:main` y `:<commit>`). Un equipo la usa con `docker compose pull` |
+| Deploy local | En `main`, construye la imagen del commit, verifica que sirva el modelo aprobado y la entrega como artefacto del run (7 días). `make desplegar-local` la baja con `gh`, la carga y levanta el sistema con ella |
 | Deploy AWS (opcional) | Con `DEPLOY_AWS=true`, actualiza la EC2 al commit y verifica las URLs públicas; si la API no sirve el modelo aprobado, vuelve sola al commit anterior |
 
 ## 8. Conceptos transversales
@@ -390,7 +390,7 @@ El proceso completo, con la evidencia de cada paso, está en
 | Cliente sin `TCP_NODELAY` en la pasarela | +40 ms fijos por solicitud | Requisito en el contrato |
 | La cuota es por proceso, no global | El límite real es 2 veces el configurado | Cuota en Redis o WAF |
 | Región `us-east-1` en el laboratorio | Latencia de red desde Chile | Producción en `sa-east-1`, como el diseño |
-| Credenciales de AWS Academy temporales | El deploy a AWS falla al vencer | Deploy a AWS opcional; deploy local por imagen publicada |
+| Credenciales de AWS Academy temporales | El deploy a AWS falla al vencer | Deploy a AWS opcional; deploy local con la imagen entregada por el CI |
 | Una sola EC2 en la demo de AWS | Sin alta disponibilidad real | Diseño con 3 zonas medido en capacidad; ECS en producción |
 
 ## 12. Glosario

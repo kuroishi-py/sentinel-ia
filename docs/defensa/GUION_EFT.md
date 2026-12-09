@@ -50,7 +50,7 @@ exige la pauta y lo pregunta IE27.
 (EC2 y SageMaker, medido el 27-11-2026 en la EP3) se muestra con sus capturas,
 08 a 14 de `docs/evidencias/`.
 
-1. `git pull` y levantar con la imagen que el CI probó y publicó para ese
+1. `git pull` y levantar con la imagen que el CI probó y entregó para ese
    commit: `make desplegar-local`. Termina cuando la API sirve el modelo
    aprobado. Sin `make`, o si la imagen no se puede bajar:
    `docker compose up -d --build`.
@@ -71,7 +71,7 @@ exige la pauta y lo pregunta IE27.
 5. RabbitMQ: <http://localhost:15672>, guest/guest
 6. Grafana: <http://localhost:3000> (abre sin login en el tablero *SENTINEL-IA · Operación*)
 7. Prometheus, alertas: <http://localhost:9090/alerts>
-8. GitHub Actions: la última corrida de *ci* en `main`, con test, build y la imagen publicada
+8. GitHub Actions: la última corrida de *ci* en `main`, con test, build y la imagen entregada
 9. Capturas de AWS de la EP3 (`docs/evidencias/08` a `14`): SageMaker, CloudWatch y EC2
 
 Para que Grafana muestre curvas y no ceros, deja corriendo una carga suave
@@ -80,7 +80,10 @@ durante la presentación:
 `DURACION=20m TASA=20 docker compose --profile carga run --rm k6`.
 
 **Postman**
-1. Importar `SENTINEL-IA.postman_collection.json`.
+1. Importar `SENTINEL-IA.postman_collection.json` y precargar los usuarios:
+   `docker compose exec api python -m src.demo.seed --users 20000`. La compra
+   normal (solicitud 4) usa uno de ellos, con su celular y su monto de siempre, y
+   se aprueba. Probado tres veces el 9-12-2026: APPROVE con score 0,00.
 2. La variable `base` ya apunta a `https://localhost:8443`.
 3. En local, desactivar *SSL certificate verification* en Settings: el certificado lo firma la CA local de Caddy.
 4. Correr la colección completa una vez con el Runner: las 7 pruebas deben pasar.
@@ -159,7 +162,7 @@ entorno, `SCORER_BACKEND`. Esa flexibilidad estaba en el diseño.
 Cada paso lo narra un integrante distinto. Maneja el teclado uno solo.
 
 1. **Sistema arriba (20 s).** En la terminal, `docker compose ps`: los 8
-   servicios. *"Es la imagen que el CI probó y publicó para este commit; la
+   servicios. *"Es la imagen que el CI probó y entregó para este commit; la
    consola y la API entran por un borde con TLS 1.3."* Si preguntan por AWS:
    *"En la EP3 lo desplegamos en EC2 con SageMaker y lo medimos; están las
    capturas, y el CI puede volver a desplegarlo."*
@@ -207,7 +210,7 @@ Cada paso lo narra un integrante distinto. Maneja el teclado uno solo.
 
 | Falla | Qué hacer |
 |---|---|
-| No baja la imagen de ghcr.io | `docker compose up -d --build` construye la misma imagen en el PC |
+| No baja la imagen del CI (`gh` sin sesión o artefacto vencido a los 7 días) | `docker compose up -d --build` construye la misma imagen en el PC |
 | Un servicio no queda `healthy` | `docker compose logs <servicio>`; `docker compose up -d` lo vuelve a levantar |
 | La consola no carga | `docker compose restart dashboard`; mientras, mostrar Swagger o Postman |
 | Grafana en cero o sin datos | Falta tráfico: correr k6 con una tasa baja (sección 1). Si no carga: `docker compose restart grafana`, y mostrar la captura 15 |
@@ -275,7 +278,7 @@ eso no se desplegó en AWS Academy.
 
 **¿Cómo es el CI/CD?**
 GitHub Actions, en tres etapas. Para la demo local, el deploy es la imagen
-publicada en ghcr.io con el tag del commit, que `make desplegar-local` baja y
+que el CI entrega como artefacto del commit, que `make desplegar-local` baja y
 levanta verificando el modelo. Hacia AWS:
 - **Test**, en cada push y PR: ruff, 113 pruebas con Redis real y el control
   de que el modelo versionado sea el que sale del entrenamiento.
@@ -370,7 +373,7 @@ Hay que saberlo antes de que lo pregunten.
 | Pide la EFT | Estado | Qué falta |
 |---|---|---|
 | Monitoreo con Prometheus y Grafana | Hecho | `deploy/monitoreo/`: Prometheus, 6 alertas y tablero de Grafana; probado el 9-12-2026 (captura 15) |
-| CI/CD con build, test y deploy | Hecho | Deploy local: el CI publica la imagen probada de cada commit en ghcr.io y `make desplegar-local` la levanta. El deploy a AWS, con rollback automático, queda opcional ([DESPLIEGUE_AWS.md §8](../DESPLIEGUE_AWS.md#8-despliegue-continuo-desde-github-actions)) |
+| CI/CD con build, test y deploy | Hecho | Deploy local: el CI entrega la imagen probada de cada commit como artefacto y `make desplegar-local` la levanta. El deploy a AWS, con rollback automático, queda opcional ([DESPLIEGUE_AWS.md §8](../DESPLIEGUE_AWS.md#8-despliegue-continuo-desde-github-actions)) |
 | C4 en los cuatro niveles, en el informe | Hecho | `docs/diagramas/c4_*.png`, en el arc42 §3 y §5 y en las láminas 2 y 9 |
 | Documentación arc42 completa | Hecho | [SENTINEL-IA_arc42.md](../arc42/SENTINEL-IA_arc42.md) y su PDF: las 12 secciones, con el mapa a los apartados 1.1 a 1.9 de la pauta. Faltan los `[COMPLETAR]` de docente, fecha y retroalimentación |
 | Proceso de testeo en diez pasos (8 de 10 en el video) | Hecho | [TESTEO_10_PASOS.md](../TESTEO_10_PASOS.md). Contrastar los nombres de los pasos con la guía del curso |

@@ -2,8 +2,10 @@ name: ci
 
 # test (pruebas), build (imagen) y deploy. En main, con los dos primeros en
 # verde:
-# - publicar-imagen: deja la imagen probada en ghcr.io con el tag del commit;
-#   `make desplegar-local` la levanta. Es el deploy de la demo local.
+# - entregar-imagen: guarda la imagen probada del commit como artefacto del run
+#   (7 dias); `make desplegar-local` la baja con gh, la carga y la levanta. Es
+#   el deploy de la demo local. (ghcr.io rechazo crear el paquete con el token
+#   del repositorio; el artefacto no depende de permisos de la cuenta duena.)
 # - deploy-aws: opcional, solo si la variable del repositorio DEPLOY_AWS es
 #   "true", porque las credenciales de AWS Academy vencen al cerrar el
 #   laboratorio. Tambien se lanza a mano (workflow_dispatch). Ver
@@ -76,31 +78,36 @@ jobs:
           curl -sf -X POST localhost:8000/v1/score -H 'X-API-Key: clave-ci' -H 'content-type: application/json' \
             -d '{"id_tx":"tx-ci-humo-01","user_token":"usr_ci_0001","merchant_id":"mrc_0002","amount":19990,"currency":"CLP","country":"CL"}'
 
-  publicar-imagen:
+  entregar-imagen:
     needs: [pruebas, imagen]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     environment:
       name: local
     steps:
       - uses: actions/checkout@v4
-      - name: Entrar a GitHub Container Registry
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-      - name: Construir y publicar la imagen del commit
+      - name: Construir la imagen del commit y verificar que sirve el modelo aprobado
         run: |
-          IMAGEN="ghcr.io/${GITHUB_REPOSITORY,,}"
-          docker build \
-            --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
-            --label org.opencontainers.image.revision="${GITHUB_SHA}" \
-            -t "$IMAGEN:${GITHUB_SHA}" -t "$IMAGEN:main" .
-          docker push "$IMAGEN:${GITHUB_SHA}"
-          docker push "$IMAGEN:main"
+          docker build --label org.opencontainers.image.revision="${GITHUB_SHA}" -t "sentinel-ia:${GITHUB_SHA}" .
+          docker run -d --name api -p 8000:8000 \
+            -e FEATURE_STORE=memory -e PUBLISHER_ENABLED=false -e API_KEYS=ci:clave-ci \
+            -v "$PWD/artifacts:/app/artifacts:ro" "sentinel-ia:${GITHUB_SHA}"
+          VERSION=$(jq -r .model_version artifacts/metadata.json)
+          for _ in $(seq 1 30); do curl -sf localhost:8000/health/ready && break; sleep 2; done
+          curl -sf localhost:8000/health/ready | jq -e --arg v "$VERSION" '.model_version == $v'
+      - name: Empaquetar la imagen
+        run: docker save "sentinel-ia:${GITHUB_SHA}" | gzip -1 > imagen.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sentinel-ia-imagen-${{ github.sha }}
+          path: imagen.tar.gz
+          retention-days: 7
+          compression-level: 0
+      - name: Resumen
+        run: |
           {
-            echo "### Imagen publicada"
-            echo "\`$IMAGEN:${GITHUB_SHA}\` (también \`:main\`)"
+            echo "### Imagen entregada"
+            echo "Artefacto \`sentinel-ia-imagen-${GITHUB_SHA}\` ($(du -h imagen.tar.gz | cut -f1), 7 días)."
             echo
             echo "En el equipo de la demo: \`git pull && make desplegar-local\`"
           } >> "$GITHUB_STEP_SUMMARY"

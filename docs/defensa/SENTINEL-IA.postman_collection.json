@@ -1,13 +1,34 @@
 {
   "info": {
     "name": "SENTINEL-IA · defensa EFT",
-    "description": "Pestaña Postman de la demo (lámina 5, paso 3). Cambiar la variable base a la URL de AWS (https://api.<IP>.sslip.io) o dejar https://localhost:8443 para la versión local. En local, desactivar 'SSL certificate verification' en Settings de Postman: el certificado lo firma la CA local de Caddy. Cada solicitud trae su prueba: Runner las corre todas en orden.",
+    "description": "Pestaña Postman de la demo (lámina 5, paso 3), contra https://localhost:8443. Antes: precargar la historia de usuarios (docker compose exec api python -m src.demo.seed --users 20000), porque la compra normal (solicitud 4) usa uno de esos usuarios, con su celular de siempre y su monto promedio. En Settings de Postman, desactivar 'SSL certificate verification': el certificado lo firma la CA local de Caddy. Cada solicitud trae su prueba: el Runner las corre todas en orden.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "base", "value": "https://localhost:8443" },
-    { "key": "apiKey", "value": "sentinel-demo-local" },
-    { "key": "idTx", "value": "" }
+    {
+      "key": "base",
+      "value": "https://localhost:8443"
+    },
+    {
+      "key": "apiKey",
+      "value": "sentinel-demo-local"
+    },
+    {
+      "key": "idTx",
+      "value": ""
+    },
+    {
+      "key": "user",
+      "value": ""
+    },
+    {
+      "key": "device",
+      "value": ""
+    },
+    {
+      "key": "amount",
+      "value": ""
+    }
   ],
   "event": [
     {
@@ -21,6 +42,12 @@
           "  let s = 'tx-postman-';",
           "  for (let i = 0; i < 12; i++) s += abc[Math.floor(Math.random() * abc.length)];",
           "  pm.collectionVariables.set('idTx', s);",
+          "  // Un usuario de la precarga (src/demo/seed.py): su celular de siempre y su monto promedio.",
+          "  const n = 1 + Math.floor(Math.random() * 20000);",
+          "  const pad = String(n).padStart(6, '0');",
+          "  pm.collectionVariables.set('user', 'usr_' + pad);",
+          "  pm.collectionVariables.set('device', 'dev_' + pad);",
+          "  pm.collectionVariables.set('amount', String(10000 + (n * 7919) % 50000));",
           "}"
         ]
       }
@@ -29,90 +56,208 @@
   "item": [
     {
       "name": "1. Health check (público, para el balanceador)",
-      "request": { "method": "GET", "url": "{{base}}/health/ready" },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('200 y modelo cargado', () => {",
-        "  pm.response.to.have.status(200);",
-        "  pm.expect(pm.response.json().model_version).to.eql('v1.0.0-sim');",
-        "});"
-      ] } }]
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/health/ready"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 y modelo cargado', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().model_version).to.eql('v1.0.0-sim');",
+              "});"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "2. Score sin API key → 401",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\"id_tx\":\"tx-postman-sin-clave\",\"user_token\":\"usr_demo_0001\",\"merchant_id\":\"mrc_0042\",\"amount\":19990,\"currency\":\"CLP\",\"country\":\"CL\"}" },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id_tx\":\"tx-postman-sin-clave\",\"user_token\":\"usr_demo_0001\",\"merchant_id\":\"mrc_0042\",\"amount\":19990,\"currency\":\"CLP\",\"country\":\"CL\"}"
+        },
         "url": "{{base}}/v1/score"
       },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('401 sin clave', () => pm.response.to.have.status(401));"
-      ] } }]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401 sin clave', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "3. Score con clave inválida → 401",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-API-Key", "value": "clave-que-no-existe" }],
-        "body": { "mode": "raw", "raw": "{\"id_tx\":\"tx-postman-clave-mala\",\"user_token\":\"usr_demo_0001\",\"merchant_id\":\"mrc_0042\",\"amount\":19990,\"currency\":\"CLP\",\"country\":\"CL\"}" },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-API-Key",
+            "value": "clave-que-no-existe"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id_tx\":\"tx-postman-clave-mala\",\"user_token\":\"usr_demo_0001\",\"merchant_id\":\"mrc_0042\",\"amount\":19990,\"currency\":\"CLP\",\"country\":\"CL\"}"
+        },
         "url": "{{base}}/v1/score"
       },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('401 con clave inválida', () => pm.response.to.have.status(401));"
-      ] } }]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401 con clave inválida', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
     },
     {
-      "name": "4. Score con clave → decisión, score y latencia",
+      "name": "4. Compra normal con clave → APPROVE, score y latencia",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-API-Key", "value": "{{apiKey}}" }],
-        "body": { "mode": "raw", "raw": "{\"id_tx\":\"{{idTx}}\",\"user_token\":\"usr_demo_0001\",\"merchant_id\":\"mrc_0042\",\"amount\":19990,\"currency\":\"CLP\",\"country\":\"CL\"}" },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id_tx\":\"{{idTx}}\",\"user_token\":\"{{user}}\",\"merchant_id\":\"mrc_0042\",\"amount\":{{amount}},\"currency\":\"CLP\",\"country\":\"CL\",\"device_token\":\"{{device}}\"}"
+        },
         "url": "{{base}}/v1/score"
       },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('200 con una de las tres decisiones', () => {",
-        "  pm.response.to.have.status(200);",
-        "  pm.expect(['APPROVE', 'REVIEW', 'REJECT']).to.include(pm.response.json().decision);",
-        "});",
-        "pm.test('la respuesta no trae la explicación (solo va a Fraud Ops)', () => {",
-        "  pm.expect(pm.response.json()).to.not.have.property('shap_values');",
-        "});"
-      ] } }]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 y se aprueba sin fricción', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().decision).to.eql('APPROVE');",
+              "});",
+              "pm.test('la respuesta no trae la explicación (solo va a Fraud Ops)', () => {",
+              "  pm.expect(pm.response.json()).to.not.have.property('shap_values');",
+              "});"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "5. Mismo id_tx otra vez → misma decisión (idempotencia)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-API-Key", "value": "{{apiKey}}" }],
-        "body": { "mode": "raw", "raw": "{\"id_tx\":\"{{idTx}}\",\"user_token\":\"usr_demo_0001\",\"merchant_id\":\"mrc_0042\",\"amount\":999999,\"currency\":\"CLP\",\"country\":\"AR\"}" },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id_tx\":\"{{idTx}}\",\"user_token\":\"{{user}}\",\"merchant_id\":\"mrc_0042\",\"amount\":999999,\"currency\":\"CLP\",\"country\":\"AR\",\"device_token\":\"{{device}}\"}"
+        },
         "url": "{{base}}/v1/score"
       },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('se repite la decisión guardada aunque cambie el monto', () => {",
-        "  pm.response.to.have.status(200);",
-        "  pm.expect(pm.response.headers.get('X-Idempotent-Replay')).to.eql('true');",
-        "});",
-        "pm.collectionVariables.set('idTx', '');"
-      ] } }]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('se repite la decisión guardada aunque cambie el monto', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.headers.get('X-Idempotent-Replay')).to.eql('true');",
+              "});",
+              "pm.collectionVariables.set('idTx', '');"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "6. Número de tarjeta en un campo → 422 (InputGuard, Luhn)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "X-API-Key", "value": "{{apiKey}}" }],
-        "body": { "mode": "raw", "raw": "{\"id_tx\":\"tx-postman-pan\",\"user_token\":\"4111111111111111\",\"merchant_id\":\"mrc_0042\",\"amount\":19990,\"currency\":\"CLP\",\"country\":\"CL\"}" },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-API-Key",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id_tx\":\"tx-postman-pan\",\"user_token\":\"4111111111111111\",\"merchant_id\":\"mrc_0042\",\"amount\":19990,\"currency\":\"CLP\",\"country\":\"CL\"}"
+        },
         "url": "{{base}}/v1/score"
       },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('422: ningún número de tarjeta entra al sistema', () => pm.response.to.have.status(422));"
-      ] } }]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422: ningún número de tarjeta entra al sistema', () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "7. /metrics desde afuera → 404",
-      "request": { "method": "GET", "url": "{{base}}/metrics" },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('las métricas solo se ven en la red interna', () => pm.response.to.have.status(404));"
-      ] } }]
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/metrics"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('las métricas solo se ven en la red interna', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
