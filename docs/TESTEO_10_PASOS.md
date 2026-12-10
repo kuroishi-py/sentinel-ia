@@ -1,7 +1,8 @@
 # Proceso de testeo en diez pasos · EFT ITY1102
 
 La EFT pide aplicar un proceso de testeo en diez pasos y mostrar al menos ocho
-en el video. Este documento ordena las pruebas de SENTINEL-IA según ese
+en el video. El [video](video/README.md) muestra en vivo los pasos 4 a 10; los
+pasos 1 a 3 son documentos y aparecen en la tabla del minuto 5:10. Este documento ordena las pruebas de SENTINEL-IA según ese
 proceso; cada paso tiene su evidencia en el repositorio.
 
 > **Nota del equipo:** los nombres de los pasos son una adaptación de un
@@ -12,9 +13,9 @@ proceso; cada paso tiene su evidencia en el repositorio.
 
 | # | Paso | Qué hicimos | Evidencia | En el video |
 |---|---|---|---|---|
-| 1 | Planificación y criterios de aceptación | Los objetivos medibles salen de la EP2: p99 < 100 ms en la pasarela y < 30 ms interno (RNF1), 116 tx/s (RNF4), errores < 1%, menos falsos positivos que el motor de reglas (RNF7) | [RESULTADOS.md](RESULTADOS.md) §2.1 | Sí |
-| 2 | Análisis de requisitos y riesgos | Qué puede fallar en un sistema de IA: diferencia entre las features de entrenamiento y de servicio (RT2), sesgo del simulador, evasión del modelo, caída de Redis o RabbitMQ, número de tarjeta en un campo (RT8) | [arc42 §11](arc42/SENTINEL-IA_arc42.md#11-riesgos-y-deuda-técnica), issue #1 | Sí |
-| 3 | Diseño de casos de prueba | 26 casos (CP-01 a CP-23, CP-20b, CP-25 y CP-26), cada uno trazado a un requisito o a un riesgo | [EVIDENCIAS.md §2.3](EVIDENCIAS.md#23-testing-y-calidad--ie10) | Sí |
+| 1 | Planificación y criterios de aceptación | Los objetivos medibles salen de la EP2: p99 < 100 ms en la pasarela y < 30 ms interno (RNF1), 116 tx/s (RNF4), errores < 1%, menos falsos positivos que el motor de reglas (RNF7) | [RESULTADOS.md](RESULTADOS.md) §2.1 | En la tabla (5:10) |
+| 2 | Análisis de requisitos y riesgos | Qué puede fallar en un sistema de IA: diferencia entre las features de entrenamiento y de servicio (RT2), sesgo del simulador, evasión del modelo, caída de Redis o RabbitMQ, número de tarjeta en un campo (RT8) | [arc42 §11](arc42/SENTINEL-IA_arc42.md#11-riesgos-y-deuda-técnica), issue #1 | En la tabla (5:10) |
+| 3 | Diseño de casos de prueba | 26 casos (CP-01 a CP-23, CP-20b, CP-25 y CP-26), cada uno trazado a un requisito o a un riesgo | [EVIDENCIAS.md §2.3](EVIDENCIAS.md#23-testing-y-calidad--ie10) | En la tabla (5:10) |
 | 4 | Preparación de datos y entorno | Partición temporal (14 días que el modelo nunca vio), benchmark con 284.807 transacciones reales de la ULB, 20.000 usuarios con historia para la carga y escenarios reproducibles (`src/demo/scenarios.py`). Entorno: `docker compose` con Redis y RabbitMQ reales y CA local de TLS | [RESULTADOS.md §1](RESULTADOS.md#1-modelo), `src/demo/seed.py` | Sí |
 | 5 | Pruebas unitarias | Guardrails, política, cuota, features, telemetría y modelo, sin servicios externos | `pytest`: 113 pasan · [pruebas_unitarias_integracion.txt](evidencias/pruebas_unitarias_integracion.txt) | Sí |
 | 6 | Pruebas de integración e interoperabilidad | API con Redis real, paridad entre Redis y memoria (CP-20), y 6 pruebas de punta a punta (CP-23): TLS → API → Redis → RabbitMQ → worker → caso. Más la colección de Postman (7 solicitudes) | [pruebas_e2e.txt](evidencias/pruebas_e2e.txt), [colección de Postman](defensa/SENTINEL-IA.postman_collection.json) | Sí |

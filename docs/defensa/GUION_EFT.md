@@ -377,5 +377,5 @@ Hay que saberlo antes de que lo pregunten.
 | C4 en los cuatro niveles, en el informe | Hecho | `docs/diagramas/c4_*.png`, en el arc42 §3 y §5 y en las láminas 2 y 9 |
 | Documentación arc42 completa | Hecho | [SENTINEL-IA_arc42.md](../arc42/SENTINEL-IA_arc42.md) y su PDF: las 12 secciones, con el mapa a los apartados 1.1 a 1.9 de la pauta. Faltan los `[COMPLETAR]` de docente, fecha y retroalimentación |
 | Proceso de testeo en diez pasos (8 de 10 en el video) | Hecho | [TESTEO_10_PASOS.md](../TESTEO_10_PASOS.md). Contrastar los nombres de los pasos con la guía del curso |
-| Video de 5 a 8 minutos | Pendiente | Grabarlo siguiendo la lámina 5 |
+| Video de 5 a 8 minutos | Hecho | [docs/video/](../video/README.md): 5:45, grabado sobre el sistema local con subtítulos y sin voz. Si el equipo lo quiere narrar, el índice de escenas sirve de guion |
 | Retroalimentación del docente de la EP2 | Pendiente (equipo) | Issue #12; escribirla en el arc42, al inicio |

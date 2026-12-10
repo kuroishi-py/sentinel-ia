@@ -1,0 +1,7 @@
+$ ruff check src tests load dashboard scripts
+All checks passed!
+
+$ pytest
+............ssssss...................................................... [ 60%]
+...............................................                          [100%]
+113 passed, 6 skipped in 20.31s

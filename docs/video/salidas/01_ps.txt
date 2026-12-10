@@ -1,0 +1,16 @@
+$ bash deploy/desplegar_local.sh
+== Bajando la imagen de la corrida 48434317898
+== Cargando sentinel-ia:5d3965d en Docker
+== Levantando el sistema con la imagen de la CI
+== Desplegado 5d3965d con el modelo aprobado (imagen sentinel-ia:5d3965d de la CI)
+
+$ docker compose ps
+NAME                   IMAGE                                                  STATUS
+sentinel-api           sentinel-ia:5d3965d                                    Up 33 seconds (healthy)
+sentinel-dashboard     sentinel-ia:5d3965d                                    Up 32 seconds (healthy)
+sentinel-grafana       grafana/grafana:11.3.1                                 Up 43 minutes (healthy)
+sentinel-prometheus    prom/prometheus:v2.55.1                                Up 43 minutes (healthy)
+sentinel-proxy         caddy:2.8-alpine                                       Up 43 minutes
+sentinel-rabbitmq      rabbitmq:3.13-management-alpine                        Up 43 minutes (healthy)
+sentinel-redis         redis:7.4-alpine                                       Up 43 minutes (healthy)
+sentinel-shap-worker   sentinel-ia:5d3965d                                    Up 33 seconds

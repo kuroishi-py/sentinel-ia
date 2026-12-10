@@ -1,0 +1,22 @@
+$ Colección de Postman SENTINEL-IA contra https://localhost:8443
+
+200  1. Health check (público, para el balanceador)
+     {"status":"ready","model_version":"v1.0.0-sim","model_loaded":true,"details":{"backend":"local","feature_store":"redis
+
+401  2. Score sin API key → 401
+     {"detail":"API key ausente o invalida"}
+
+401  3. Score con clave inválida → 401
+     {"detail":"API key ausente o invalida"}
+
+200  4. Compra normal con clave → APPROVE, score y latencia
+     {"id_tx":"tx-postman-S6E3M7NHOJEC","score":1e-06,"decision":"APPROVE","model_version":"v1.0.0-sim","reason_codes":["SC
+
+200  5. Mismo id_tx otra vez → misma decisión (idempotencia)  X-Idempotent-Replay: true
+     {"id_tx":"tx-postman-S6E3M7NHOJEC","score":1e-06,"decision":"APPROVE","model_version":"v1.0.0-sim","reason_codes":["SC
+
+422  6. Número de tarjeta en un campo → 422 (InputGuard, Luhn)
+     {"detail":"El campo 'user_token' contiene un numero que valida como tarjeta","field":"user_token"}
+
+404  7. /metrics desde afuera → 404
+     
