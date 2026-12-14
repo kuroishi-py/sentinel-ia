@@ -23,24 +23,33 @@ Las preguntas individuales cubren cuatro temas: decisiones arquitectónicas,
 componentes implementados, pruebas realizadas y medidas de seguridad. La
 sección 5 tiene respuestas para cada uno.
 
-### Reparto propuesto (confirmar antes del ensayo)
+### Reparto
 
-En el repositorio solo se puede ver con certeza parte de lo que hizo cada uno:
-- **Pavón:** esqueleto del proyecto, descarga del dataset ULB y benchmark sobre fraude real.
-- **Martínez:** API, feature store, pruebas de carga, borde TLS y despliegue en AWS.
+Cada integrante tiene un issue con su parte, las preguntas que le pueden tocar y
+su lista de tareas. Ahí confirma o propone un cambio.
 
-Lo de Farenden y Peña y Lillo no queda registrado en los commits. Antes del
-ensayo, cada uno tiene que quedarse con la lámina de lo que **implementó**: lo
-exige la pauta y lo pregunta IE27.
+| Integrante | Láminas | En la demo (lámina 5) | Respaldo | Tiempo | Issue |
+|---|---|---|---|---|---|
+| Pavón | 1 y 6 | Paso 2, toma de cuenta | 10 | 2:50 | [#15](https://github.com/kuroishi-py/sentinel-ia/issues/15) |
+| Peña y Lillo | 2 | Paso 3, prueba de tarjeta | 8 y 9 | 2:30 | [#16](https://github.com/kuroishi-py/sentinel-ia/issues/16) |
+| Farenden | 4 | Paso 4, seguridad en Postman | 11 | 2:10 | [#17](https://github.com/kuroishi-py/sentinel-ia/issues/17) |
+| Martínez | 3 | Pasos 1 y 5, cierre y teclado | 12 | 2:30 | [#18](https://github.com/kuroishi-py/sentinel-ia/issues/18) |
 
-| Lámina | Tiempo | Presenta | Por qué |
-|---|---|---|---|
-| 1. Caso y objetivos | 1:00 | [confirmar] | — |
-| 2. Arquitectura C4 | 2:00 | [confirmar] | — |
-| 3. Decisiones y alternativas | 1:30 | Martínez | Midió D2 en AWS |
-| 4. Patrones y principios | 1:30 | [confirmar] | — |
-| 5. Demo en vivo | 3:00 | Maneja Martínez; cada paso lo narra uno distinto | La pauta exige que todos participen |
-| 6. Resultados y costos | 1:00 | Pavón | Métricas del modelo y benchmark ULB |
+En el orden de la presentación:
+
+| Lámina | Tiempo | Presenta |
+|---|---|---|
+| 1. Caso y objetivos | 1:00 | Pavón |
+| 2. Arquitectura C4 | 2:00 | Peña y Lillo |
+| 3. Decisiones y alternativas | 1:30 | Martínez |
+| 4. Patrones y principios | 1:30 | Farenden |
+| 5. Demo en vivo | 3:00 | Martínez, Pavón, Peña y Lillo, Farenden y Martínez, en ese orden |
+| 6. Resultados y costos | 1:00 | Pavón |
+
+**Por confirmar:** la pauta exige que cada uno presente algo que haya
+**implementado**, y lo pregunta IE27. Lo de Farenden y Peña y Lillo no queda
+registrado en los commits. Si implementaron otra pieza, lo dicen en su issue y
+se cambia la lámina.
 
 ---
 
@@ -108,6 +117,8 @@ papel.
 
 ### Lámina 1 · Caso y objetivos (1:00) · IE3
 
+**Presenta:** Pavón
+
 **Decir:**
 > SENTINEL-IA es el sistema de detección de fraude de una fintech de pagos que procesa un millón de transacciones al día, con picos de 116 por segundo. La pasarela nos da 100 milisegundos para decidir si un pago se aprueba, se revisa o se rechaza. Hoy esa decisión la toma un motor de reglas que marca un 40% de falsos positivos: bloquea a clientes legítimos y satura a los analistas.
 >
@@ -119,6 +130,8 @@ latencia, para no cortar pagos; los falsos positivos, para no bloquear clientes;
 la explicación, para que el analista decida rápido.
 
 ### Lámina 2 · Arquitectura C4 (2:00) · IE10, IE9
+
+**Presenta:** Peña y Lillo
 
 **Decir:**
 > Esta es la arquitectura en tres niveles de C4. El nivel 4, el de código, está en el respaldo.
@@ -134,6 +147,8 @@ la explicación, para que el analista decida rápido.
 
 ### Lámina 3 · Decisiones y alternativas (1:30) · IE12, IE5, IE14
 
+**Presenta:** Martínez
+
 **Decir:**
 > Las seis decisiones de la tabla tienen una alternativa que consideramos y el dato que la descartó. Me detengo en la más importante, la D2: dónde corre el modelo.
 >
@@ -145,6 +160,8 @@ la explicación, para que el analista decida rápido.
 entorno, `SCORER_BACKEND`. Esa flexibilidad estaba en el diseño.
 
 ### Lámina 4 · Patrones y principios (1:30) · IE12, IE3, IE16
+
+**Presenta:** Farenden
 
 **Decir:**
 > Cada patrón aporta a la escalabilidad, a la tolerancia a fallos o a la seguridad, según los colores. Destaco tres.
@@ -159,31 +176,31 @@ entorno, `SCORER_BACKEND`. Esa flexibilidad estaba en el diseño.
 
 ### Lámina 5 · Demo en vivo (3:00) · IE20, IE18, IE22, IE16
 
-Cada paso lo narra un integrante distinto. Maneja el teclado uno solo.
+Los cuatro narran. Martínez maneja el teclado de principio a fin.
 
-1. **Sistema arriba (20 s).** En la terminal, `docker compose ps`: los 8
+1. **Sistema arriba (20 s) · Martínez.** En la terminal, `docker compose ps`: los 8
    servicios. *"Es la imagen que el CI probó y entregó para este commit; la
    consola y la API entran por un borde con TLS 1.3."* Si preguntan por AWS:
    *"En la EP3 lo desplegamos en EC2 con SageMaker y lo medimos; están las
    capturas, y el CI puede volver a desplegarlo."*
-2. **Toma de cuenta (50 s).** Pestaña 1. *"Le armamos a un usuario un mes de
+2. **Toma de cuenta (50 s) · Pavón.** Pestaña 1. *"Le armamos a un usuario un mes de
    compras normales en Chile. Ahora alguien entra desde un dispositivo nuevo en
    Argentina y compra en un comercio riesgoso."* Señalar la tabla: REJECT en
    2 a 3 ms. Esperar la explicación: *"La explicación llegó por RabbitMQ: compra en
    el extranjero, dispositivo nuevo, comercio con 9,6% de fraude histórico. La
    antigüedad del usuario empujaba en contra."*
-3. **Prueba de tarjeta (30 s).** Pestaña 2. *"Son compras de unos mil pesos en
+3. **Prueba de tarjeta (30 s) · Peña y Lillo.** Pestaña 2. *"Son compras de unos mil pesos en
    comercios distintos, cada dos minutos. Las primeras pasan; cuando se
    acumulan en la última hora, se rechazan. Lo que la delata es la velocidad,
    no el monto."* El punto de quiebre depende de la hora, porque la hora del día
    es una feature. El 9-12-2026 a las 19:25 pasaron las tres primeras y se
    rechazaron todas desde la cuarta; en la captura del informe fue desde la
    tercera. No prometer un número exacto.
-4. **Seguridad en Postman (40 s).** Solicitud 2: 401 sin clave. Solicitud 4:
+4. **Seguridad en Postman (40 s) · Farenden.** Solicitud 2: 401 sin clave. Solicitud 4:
    decisión, score y latencia. Solicitud 6: un número de tarjeta en un campo
    devuelve 422. *"La respuesta a la pasarela no trae la explicación: eso
    facilitaría extraer el modelo."*
-5. **Monitoreo (40 s).** En Grafana: solicitudes por segundo, p99 contra la
+5. **Monitoreo (40 s) · Martínez.** En Grafana: solicitudes por segundo, p99 contra la
    línea de 30 ms, decisiones por tipo y el bus de eventos, con lo publicado por
    la API y lo entregado al worker parejos. *"Prometheus lee las métricas por la
    red interna; desde afuera no existen."* Lo muestra la solicitud 7 de Postman:
@@ -192,10 +209,12 @@ Cada paso lo narra un integrante distinto. Maneja el teclado uno solo.
    worker`. A los ~40 s, *Alertas activas* pasa a 1 (`ExplicacionesSinConsumidor`).
    Después, `docker compose start worker`.
 
-**Cierre de la demo:**
+**Cierre de la demo (Martínez):**
 > La pasarela recibe solo la decisión. El analista recibe el caso con el motivo en su idioma.
 
 ### Lámina 6 · Resultados y costos (1:00) · IE25, IE22, IE20
+
+**Presenta:** Pavón
 
 **Decir:**
 > Cuatro números. El p99 es de 4,5 ms en local y 28 ms en AWS, con una meta de 100. Al rechazo, el modelo tiene precision 0,87 y recall 0,83, medidos en 14 días que nunca vio: la partición es temporal. Hay 119 pruebas en 26 casos, y el CI las corre con un Redis real en cada cambio. Y la capacidad medida baja el costo de la API en un 57%.
