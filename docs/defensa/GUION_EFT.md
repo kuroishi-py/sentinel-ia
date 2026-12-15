@@ -176,7 +176,9 @@ entorno, `SCORER_BACKEND`. Esa flexibilidad estaba en el diseño.
 
 ### Lámina 5 · Demo en vivo (3:00) · IE20, IE18, IE22, IE16
 
-Los cuatro narran. Martínez maneja el teclado de principio a fin.
+Los cuatro narran. Martínez maneja el teclado de principio a fin. La lámina
+muestra cuatro pasos porque junta la toma de cuenta y la prueba de tarjeta (2 y 3
+de esta lista); el nombre de quien narra está en cada uno.
 
 1. **Sistema arriba (20 s) · Martínez.** En la terminal, `docker compose ps`: los 8
    servicios. *"Es la imagen que el CI probó y entregó para este commit; la

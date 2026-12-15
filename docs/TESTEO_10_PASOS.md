@@ -1,5 +1,7 @@
 # Proceso de testeo en diez pasos · EFT ITY1102
 
+**Equipo 7** · Martínez · Farenden · Peña y Lillo · Pavón
+
 La EFT pide aplicar un proceso de testeo en diez pasos y mostrar al menos ocho
 en el video. El [video](video/README.md) muestra en vivo los pasos 4 a 10; los
 pasos 1 a 3 son documentos y aparecen en la tabla del minuto 5:10. Este documento ordena las pruebas de SENTINEL-IA según ese
